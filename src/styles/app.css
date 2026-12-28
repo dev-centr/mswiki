@@ -1,0 +1,181 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "./design-system.css";
+@import "tailwindcss";
+@source "../../node_modules/@hci-nerdz/cult-ui-solid/src";
+@import "@hci-nerdz/cult-ui-solid/styles.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer components {
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+
+  .mswiki-surface-panel {
+    background-color: var(--surface-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .mswiki-hero-wash {
+    background-image: var(--surface-ambient-wash);
+  }
+
+  .mswiki-container {
+    width: 100%;
+    max-width: 84rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .mswiki-container {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  .mswiki-scroll-clean {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .wiki-prose {
+    color: var(--ink-primary);
+    font-size: 0.96rem;
+    line-height: 1.68;
+  }
+
+  .wiki-prose h2 {
+    margin-top: 2rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 1.35rem;
+    font-weight: 600;
+  }
+
+  .wiki-prose h3 {
+    margin-top: 1.4rem;
+    margin-bottom: 0.5rem;
+    font-size: 1.08rem;
+    font-weight: 600;
+  }
+
+  .wiki-prose p {
+    margin: 0.65rem 0;
+  }
+
+  .wiki-prose ul, .wiki-prose ol {
+    margin: 0.65rem 0 0.9rem 1.35rem;
+  }
+
+  .wiki-prose ul {
+    list-style: disc;
+  }
+
+  .wiki-prose ol {
+    list-style: decimal;
+  }
+
+  .wiki-prose li {
+    margin: 0.3rem 0;
+  }
+
+  .wiki-prose a {
+    color: var(--accent-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .wiki-prose a.wikilink-peer {
+    color: var(--accent-verified);
+  }
+
+  .wiki-prose a.wikilink-red {
+    color: var(--accent-advisory);
+    border-bottom: 1px dashed var(--accent-advisory);
+    text-decoration: none;
+  }
+
+  .wiki-prose code {
+    font-size: 0.84em;
+    padding: 0.12rem 0.35rem;
+    border-radius: 0.32rem;
+    background-color: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .wiki-prose pre {
+    overflow-x: auto;
+    margin: 0.9rem 0;
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-control);
+    background-color: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.82rem;
+    line-height: 1.55;
+  }
+
+  .wiki-prose pre code {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .wiki-prose blockquote,
+  .wiki-prose .wiki-callout {
+    margin: 0.9rem 0;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--accent-primary);
+    background-color: var(--accent-primary-soft);
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  }
+
+  .wiki-prose .wiki-callout-warn {
+    border-left-color: var(--accent-advisory);
+    background-color: var(--accent-advisory-soft);
+  }
+
+  .wiki-prose .wiki-table-wrap {
+    overflow-x: auto;
+    margin: 1rem 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+  }
+
+  .wiki-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  .wiki-prose thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--surface-muted);
+    color: var(--ink-primary);
+    font-weight: 600;
+    text-align: left;
+    padding: 0.55rem 0.75rem;
+    box-shadow: inset 0 -1px 0 var(--border-strong);
+  }
+
+  .wiki-prose tbody td {
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+    vertical-align: top;
+  }
+}

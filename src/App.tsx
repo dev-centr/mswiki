@@ -1,0 +1,37 @@
+import { Head } from "@solidjs/meta";
+import { createRouter, defineRoutes } from "@solidjs/router";
+import { Loading } from "solid-js";
+import { AppShell } from "~/components/AppShell";
+import ArticlePage from "~/routes/Article";
+import ExplorePage from "~/routes/Explore";
+import FederationPage from "~/routes/Federation";
+import Home from "~/routes/Home";
+import PipelinePage from "~/routes/Pipeline";
+import "~/styles/app.css";
+
+const routes = defineRoutes([
+  { path: "/", component: Home },
+  { path: "/wiki/:slug", component: ArticlePage },
+  { path: "/explore", component: ExplorePage },
+  { path: "/federation", component: FederationPage },
+  { path: "/pipeline", component: PipelinePage },
+  { path: "*all", component: Home },
+]);
+
+const Router = createRouter({ routes });
+
+export default function App() {
+  return (
+    <Head>
+      <Router>
+        {(props) => (
+          <AppShell>
+            <Loading fallback={<div class="mswiki-container py-12 text-sm text-[var(--ink-muted)]">Loading…</div>}>
+              {props.children}
+            </Loading>
+          </AppShell>
+        )}
+      </Router>
+    </Head>
+  );
+}

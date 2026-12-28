@@ -1,0 +1,50 @@
+design-system name="mswiki" version="1.0.0" tier="system" {
+  meta {
+    direction "Fluent Technical Compendium"
+    unofficial true
+    updated "2026-12-27"
+  }
+  typography {
+    display "Plus Jakarta Sans Variable"
+    body "IBM Plex Sans"
+    mono "IBM Plex Mono"
+  }
+  colors mode="light" {
+    surface-primary "#f7f9fc"
+    surface-muted "#eef2f7"
+    surface-elevated "#ffffff"
+    surface-subtle "#e5ebf3"
+    ink-primary "#101828"
+    ink-secondary "#475467"
+    ink-muted "#667085"
+    border-subtle "#d8e0ea"
+    border-strong "#b6c3d4"
+    accent-primary "#0067b8"
+    accent-on-primary "#ffffff"
+    accent-verified "#0f766e"
+    accent-advisory "#b45309"
+    accent-danger "#b91c1c"
+  }
+  colors mode="dark" {
+    surface-primary "#0d1117"
+    surface-muted "#151b23"
+    surface-elevated "#1c2430"
+    surface-subtle "#232d3b"
+    ink-primary "#f0f4f8"
+    ink-secondary "#b4c0cf"
+    ink-muted "#8b98a9"
+    border-subtle "#293444"
+    border-strong "#3c4c63"
+    accent-primary "#4cc2ff"
+    accent-on-primary "#081926"
+    accent-verified "#2dd4bf"
+    accent-advisory "#fbbf24"
+    accent-danger "#f87171"
+  }
+  radii {
+    panel "1.125rem"
+    card "0.875rem"
+    control "0.5rem"
+    pill "9999px"
+  }
+}

@@ -1,0 +1,548 @@
+import type { DatabaseSync } from "node:sqlite";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  buildSessionCookie,
+  clearSessionCookie,
+  consumePasswordResetToken,
+  createPasswordResetToken,
+  createSession,
+  hashPassword,
+  resolveAuth,
+  verifyPassword,
+} from "./auth.ts";
+import { FederationService } from "./federation.ts";
+import { GraphRepository } from "./graph.ts";
+import { AdminNotifier } from "./notifier.ts";
+import { renderWikiMarkup } from "./render.ts";
+import { openMsWikiDb, slugifyTitle } from "./schema.ts";
+import { seedMsWikiDatabase } from "./seed-ms.ts";
+
+let singletonDb: DatabaseSync | null = null;
+
+export function getDb(): DatabaseSync {
+  if (!singletonDb) {
+    singletonDb = openMsWikiDb();
+    seedMsWikiDatabase(singletonDb);
+  }
+  return singletonDb;
+}
+
+function json(data: unknown, status = 200, headers?: Record<string, string>): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...(headers ?? {}) },
+  });
+}
+
+function sanitizeFts(raw: string): string {
+  const terms = raw
+    .replace(/[^\p{L}\p{N}_\-:]/gu, " ")
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  if (!terms.length) return "";
+  return terms.map((t) => `"${t.replace(/"/g, "")}"*`).join(" ");
+}
+
+function getSiteName(): string {
+  return process.env.MSWIKI_SITE_NAME || "MSWiki";
+}
+
+function getPublicUrl(req: Request): string {
+  if (process.env.MSWIKI_PUBLIC_URL) return process.env.MSWIKI_PUBLIC_URL.replace(/\/$/, "");
+  return new URL(req.url).origin;
+}
+
+export async function handleApiRequest(
+  req: Request,
+  opts?: { db?: DatabaseSync; fetchImpl?: typeof fetch }
+): Promise<Response | null> {
+  const url = new URL(req.url);
+  const path = url.pathname;
+  const method = req.method.toUpperCase();
+
+  // Fast exit for non-API / non-meta routes so SSR handles pages
+  if (
+    !path.startsWith("/api/") &&
+    path !== "/healthz" &&
+    path !== "/robots.txt" &&
+    path !== "/sitemap.xml" &&
+    path !== "/.well-known/wiki-federation.json" &&
+    path !== "/.well-known/design-system.kdl"
+  ) {
+    return null;
+  }
+
+  const db = opts?.db ?? getDb();
+  const graph = new GraphRepository(db);
+  const notifier = new AdminNotifier(db, opts?.fetchImpl);
+  const fed = new FederationService(db, notifier);
+  const auth = resolveAuth(req, db);
+  const pubUrl = getPublicUrl(req);
+  const isHttps = url.protocol === "https:";
+  const siteName = getSiteName();
+
+  if (path === "/healthz") {
+    const pages = (db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get() as any).c;
+    const nodes = (db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get() as any).c;
+    return json({ ok: true, engine: "mswiki-solid2", pages, nodes });
+  }
+
+  if (path === "/robots.txt") {
+    return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${pubUrl}/sitemap.xml\n`, {
+      status: 200,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  if (path === "/sitemap.xml") {
+    const pages = db.prepare("SELECT slug, updated_at FROM pages WHERE is_deleted = 0").all() as any[];
+    const staticUrls = ["/", "/explore", "/federation", "/pipeline"]
+      .map((p) => `  <url><loc>${pubUrl}${p}</loc></url>`)
+      .join("\n");
+    const pageUrls = pages
+      .map((p) => `  <url><loc>${pubUrl}/wiki/${encodeURIComponent(p.slug)}</loc><lastmod>${String(p.updated_at).slice(0, 10)}</lastmod></url>`)
+      .join("\n");
+    return new Response(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${staticUrls}\n${pageUrls}\n</urlset>`,
+      { status: 200, headers: { "Content-Type": "application/xml; charset=utf-8" } }
+    );
+  }
+
+  if (path === "/.well-known/wiki-federation.json") {
+    return json(fed.getWellKnownDescriptor(pubUrl, siteName));
+  }
+
+  if (path === "/.well-known/design-system.kdl") {
+    const kdlPath = join(process.cwd(), "public", ".well-known", "design-system.kdl");
+    if (existsSync(kdlPath)) {
+      return new Response(readFileSync(kdlPath, "utf8"), {
+        status: 200,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+
+  // --- Overview & Search ---
+  if (path === "/api/v1/overview" && method === "GET") {
+    const pageCount = (db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get() as any).c;
+    const nodeCount = (db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get() as any).c;
+    const edgeCount = (db.prepare("SELECT COUNT(*) AS c FROM graph_edges").get() as any).c;
+    const claimCount = (db.prepare("SELECT COUNT(*) AS c FROM claim_provenance").get() as any).c;
+    const peerCount = (db.prepare("SELECT COUNT(*) AS c FROM federated_peers WHERE status = 'active'").get() as any).c;
+    const recentClaims = db
+      .prepare(
+        `SELECT cp.*, p.slug AS page_slug, p.full_title AS page_title
+         FROM claim_provenance cp LEFT JOIN pages p ON p.id = cp.page_id
+         ORDER BY cp.observed_at DESC, cp.id DESC LIMIT 6`
+      )
+      .all();
+    const badges = graph.listBadges();
+    const featured = db
+      .prepare("SELECT slug, title, summary, categories_json, updated_at FROM pages WHERE is_deleted = 0 ORDER BY id ASC LIMIT 6")
+      .all()
+      .map((r: any) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
+    return json({
+      stats: { pages: pageCount, nodes: nodeCount, edges: edgeCount, claims: claimCount, peers: peerCount },
+      featured,
+      recentClaims,
+      badges,
+      slices: graph.listSlices(),
+      unreadNotifications: auth.role === "admin" ? notifier.countUnread() : 0,
+    });
+  }
+
+  if (path === "/api/v1/search" && method === "GET") {
+    const q = (url.searchParams.get("q") || "").trim();
+    if (!q) return json({ query: q, results: [] });
+    const fts = sanitizeFts(q);
+    if (!fts) return json({ query: q, results: [] });
+    const rows = db
+      .prepare(
+        `SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind,
+                snippet(pages_fts, 3, '', '', '…', 24) AS snippet
+         FROM pages_fts
+         JOIN pages p ON p.slug = pages_fts.slug
+         LEFT JOIN graph_nodes gn ON gn.page_id = p.id
+         WHERE pages_fts MATCH ?
+         LIMIT 20`
+      )
+      .all(fts) as any[];
+    return json({
+      query: q,
+      results: rows.map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") })),
+    });
+  }
+
+  // --- Pages CRUD ---
+  if (path === "/api/v1/pages" && method === "GET") {
+    const rows = db
+      .prepare(
+        `SELECT p.slug, p.title, p.summary, p.categories_json, p.updated_at, gn.node_key, gn.entity_kind, gn.entry_point_tier
+         FROM pages p LEFT JOIN graph_nodes gn ON gn.page_id = p.id
+         WHERE p.is_deleted = 0 ORDER BY p.title ASC`
+      )
+      .all()
+      .map((r: any) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
+    return json({ pages: rows });
+  }
+
+  const pageHistoryMatch = path.match(/^\/api\/v1\/pages\/([^/]+)\/history$/);
+  if (pageHistoryMatch && method === "GET") {
+    const slug = decodeURIComponent(pageHistoryMatch[1]);
+    const page = db.prepare("SELECT id, slug, title FROM pages WHERE slug = ?").get(slug) as any;
+    if (!page) return json({ error: "Page not found" }, 404);
+    const revisions = db
+      .prepare("SELECT id, summary, author_name, source_kind, size_bytes, size_delta, created_at FROM revisions WHERE page_id = ? ORDER BY id DESC LIMIT 50")
+      .all(page.id);
+    return json({ page, revisions });
+  }
+
+  const pageMatch = path.match(/^\/api\/v1\/pages\/([^/]+)$/);
+  if (pageMatch) {
+    const slug = decodeURIComponent(pageMatch[1]);
+    if (method === "GET") {
+      const page = db.prepare("SELECT * FROM pages WHERE slug = ? AND is_deleted = 0").get(slug) as any;
+      if (!page) return json({ error: "Page not found" }, 404);
+      const rev = page.latest_rev_id
+        ? (db.prepare("SELECT id, raw_content, summary, author_name, created_at FROM revisions WHERE id = ?").get(page.latest_rev_id) as any)
+        : null;
+      const node = graph.getNodeByPageId(Number(page.id));
+      const ego = node ? graph.getEgoGraph(node.node_key) : null;
+      const claims = graph.listClaims({ pageId: Number(page.id), nodeId: node?.id });
+      const badges = graph.listBadges();
+      return json({
+        page: {
+          ...page,
+          toc: JSON.parse(page.rendered_toc_json || "[]"),
+          categories: JSON.parse(page.categories_json || "[]"),
+          raw_content: rev?.raw_content ?? "",
+          latest_author: rev?.author_name ?? "MSWiki Seed",
+        },
+        ego,
+        claims,
+        badges,
+      });
+    }
+    if (method === "PUT") {
+      if (auth.via === "none") return json({ error: "Sign in required to edit pages" }, 401);
+      const body = (await req.json().catch(() => ({}))) as any;
+      const content = String(body.content ?? "");
+      const title = String(body.title || slug.replace(/_/g, " ")).trim();
+      const summary = String(body.summary || "Web edit").slice(0, 240);
+      const normSlug = slugifyTitle(slug);
+
+      const knownSlugs = new Set((db.prepare("SELECT slug FROM pages").all() as any[]).map((r) => r.slug));
+      knownSlugs.add(normSlug);
+      const peerMap = new Map<string, string>();
+      for (const p of fed.listPeers(false)) peerMap.set(p.prefix, p.base_url);
+      const rendered = renderWikiMarkup(content, { knownSlugs, peerMap });
+      const sizeBytes = Buffer.byteLength(content);
+      const now = new Date().toISOString();
+
+      let page = db.prepare("SELECT id, latest_rev_id FROM pages WHERE slug = ?").get(normSlug) as any;
+      let delta = sizeBytes;
+      if (!page) {
+        const ins = db
+          .prepare(
+            `INSERT INTO pages (slug, title, full_title, content_model, rendered_html, rendered_toc_json, plain_text, summary, updated_at)
+             VALUES (?, ?, ?, 'markdown', ?, ?, ?, ?, ?)`
+          )
+          .run(normSlug, title, title, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, String(body.pageSummary || ""), now);
+        page = { id: Number(ins.lastInsertRowid), latest_rev_id: null };
+        graph.upsertNode({ nodeKey: `page:${normSlug}`, pageId: page.id, entityKind: "concept", displayName: title });
+      } else {
+        const prev = page.latest_rev_id
+          ? (db.prepare("SELECT size_bytes FROM revisions WHERE id = ?").get(page.latest_rev_id) as any)
+          : null;
+        delta = sizeBytes - Number(prev?.size_bytes ?? 0);
+      }
+
+      const revInfo = db
+        .prepare(
+          `INSERT INTO revisions (page_id, parent_rev_id, content_model, raw_content, summary, author_name, author_id, source_kind, size_bytes, size_delta)
+           VALUES (?, ?, 'markdown', ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(page.id, page.latest_rev_id, content, summary, auth.username, auth.id, auth.via === "bearer" ? "agent" : "human", sizeBytes, delta);
+
+      db.prepare(
+        "UPDATE pages SET title = ?, full_title = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, updated_at = ? WHERE id = ?"
+      ).run(title, title, Number(revInfo.lastInsertRowid), rendered.html, JSON.stringify(rendered.toc), rendered.plainText, now, page.id);
+
+      db.prepare("DELETE FROM pages_fts WHERE slug = ?").run(normSlug);
+      db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, '', ?)").run(normSlug, title, rendered.plainText);
+
+      return json({ ok: true, slug: normSlug, revId: Number(revInfo.lastInsertRowid) });
+    }
+  }
+
+  // --- Graph & Slices ---
+  if (path === "/api/v1/graph/slices" && method === "GET") {
+    return json({ slices: graph.listSlices() });
+  }
+  const sliceMatch = path.match(/^\/api\/v1\/graph\/slice\/([^/]+)$/);
+  if (sliceMatch && method === "GET") {
+    const tree = graph.getSliceTree(decodeURIComponent(sliceMatch[1]));
+    if (!tree) return json({ error: "Slice not found" }, 404);
+    return json(tree);
+  }
+  const egoMatch = path.match(/^\/api\/v1\/graph\/ego\/(.+)$/);
+  if (egoMatch && method === "GET") {
+    const ego = graph.getEgoGraph(decodeURIComponent(egoMatch[1]));
+    if (!ego) return json({ error: "Node not found" }, 404);
+    return json(ego);
+  }
+  if (path === "/api/v1/graph/nodes" && method === "GET") {
+    return json({
+      nodes: graph.listNodes({
+        kind: url.searchParams.get("kind") || undefined,
+        tier: url.searchParams.get("tier") ? Number(url.searchParams.get("tier")) : undefined,
+      }),
+    });
+  }
+  if (path === "/api/v1/graph/nodes" && method === "POST") {
+    if (auth.via === "none") return json({ error: "Auth required" }, 401);
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.nodeKey || !body.displayName) return json({ error: "nodeKey and displayName required" }, 400);
+    return json({ node: graph.upsertNode(body) }, 201);
+  }
+  if (path === "/api/v1/graph/edges" && method === "POST") {
+    if (auth.via === "none") return json({ error: "Auth required" }, 401);
+    const body = (await req.json().catch(() => ({}))) as any;
+    try {
+      graph.addEdge(body);
+      return json({ ok: true }, 201);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+
+  // --- Provenance & Badges ---
+  if (path === "/api/v1/provenance/claims" && method === "GET") {
+    return json({
+      claims: graph.listClaims({
+        pageId: url.searchParams.get("pageId") ? Number(url.searchParams.get("pageId")) : undefined,
+        scopeKey: url.searchParams.get("scopeKey") || undefined,
+      }),
+    });
+  }
+  if (path === "/api/v1/provenance/claims" && method === "POST") {
+    if (auth.via === "none") return json({ error: "Sign in required to submit claims" }, 401);
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.claimSummary || !body.scopeKey) return json({ error: "claimSummary and scopeKey are required" }, 400);
+    const claim = graph.addClaim({
+      pageId: body.pageId ? Number(body.pageId) : null,
+      nodeId: body.nodeId ? Number(body.nodeId) : null,
+      claimSummary: String(body.claimSummary),
+      scopeKey: String(body.scopeKey),
+      scopeLabel: body.scopeLabel ? String(body.scopeLabel) : undefined,
+      verificationStatus: body.verificationStatus || "observed",
+      reproducibleSnippet: body.reproducibleSnippet ? String(body.reproducibleSnippet) : "",
+      sourceUrl: body.sourceUrl ? String(body.sourceUrl) : "",
+      authorName: auth.username,
+      authorTier: auth.role === "admin" ? "maintainer" : "community",
+    });
+    return json({ claim }, 201);
+  }
+  if (path === "/api/v1/provenance/badges" && method === "GET") {
+    return json({ badges: graph.listBadges() });
+  }
+
+  // --- Federation v1 ---
+  if (path === "/api/v1/federation/peers" && method === "GET") {
+    return json({
+      peers: fed.listPeers(auth.role === "admin"),
+      cachedSlugs: fed.listCachedSlugs(100),
+      descriptorUrl: `${pubUrl}/.well-known/wiki-federation.json`,
+      tiers: notifier.configuredTiers(),
+    });
+  }
+  if (path === "/api/v1/federation/handshakes" && method === "GET") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    return json({ handshakes: fed.listHandshakes() });
+  }
+  if (path === "/api/v1/federation/handshake/request" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.peerUrl || !body.proposedPrefix) return json({ error: "peerUrl and proposedPrefix required" }, 400);
+    try {
+      const hs = await fed.receiveInbound({
+        handshakeId: body.handshakeId,
+        peerUrl: String(body.peerUrl),
+        peerName: String(body.peerName || body.peerUrl),
+        proposedPrefix: String(body.proposedPrefix),
+        callbackUrl: body.callbackUrl,
+        challengeNonce: body.challengeNonce,
+        requesterNote: body.requesterNote,
+        reviewUrlBase: `${pubUrl}/federation`,
+      });
+      return json({ ok: true, handshake: { id: hs.id, status: hs.status } }, 202);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  if (path === "/api/v1/federation/handshake/outbound" && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin sign-in required" }, 403);
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.targetPeerUrl) return json({ error: "targetPeerUrl is required" }, 400);
+    try {
+      const hs = await fed.sendOutbound({
+        localPublicUrl: pubUrl,
+        localSiteName: siteName,
+        targetPeerUrl: String(body.targetPeerUrl),
+        proposedPrefixForTarget: body.proposedPrefixForTarget,
+        note: body.note,
+        fetchImpl: opts?.fetchImpl,
+        skipDiscovery: Boolean(body.skipDiscovery),
+      });
+      return json({ handshake: hs }, 201);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  const hsApproveMatch = path.match(/^\/api\/v1\/federation\/handshake\/([^/]+)\/approve$/);
+  if (hsApproveMatch && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    const body = (await req.json().catch(() => ({}))) as any;
+    try {
+      const res = await fed.approveHandshake({
+        id: decodeURIComponent(hsApproveMatch[1]),
+        adminUser: auth.username,
+        localPublicUrl: pubUrl,
+        localSiteName: siteName,
+        fetchImpl: opts?.fetchImpl,
+        skipCallback: Boolean(body.skipCallback),
+      });
+      return json(res);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  const hsRejectMatch = path.match(/^\/api\/v1\/federation\/handshake\/([^/]+)\/reject$/);
+  if (hsRejectMatch && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    return json({ handshake: fed.rejectHandshake(decodeURIComponent(hsRejectMatch[1]), auth.username) });
+  }
+  if (path === "/api/v1/federation/handshake/complete" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    try {
+      const peer = fed.completeOutbound(body);
+      return json({ ok: true, peer });
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  if (path === "/api/v1/federation/manifest" && method === "GET") {
+    return json(fed.buildLocalManifest(pubUrl, siteName));
+  }
+  const peerSyncMatch = path.match(/^\/api\/v1\/federation\/peers\/([^/]+)\/sync$/);
+  if (peerSyncMatch && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    try {
+      return json(await fed.syncPeerManifest(decodeURIComponent(peerSyncMatch[1]), opts?.fetchImpl));
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  const peerDelMatch = path.match(/^\/api\/v1\/federation\/peers\/([^/]+)$/);
+  if (peerDelMatch && method === "DELETE") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    return json({ ok: fed.revokePeer(decodeURIComponent(peerDelMatch[1])) });
+  }
+
+  // --- Admin Notifications ---
+  if (path === "/api/v1/admin/notifications" && method === "GET") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    return json({ notifications: notifier.list(), unreadCount: notifier.countUnread(), tiers: notifier.configuredTiers() });
+  }
+  if (path === "/api/v1/admin/notifications/test" && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    return json(
+      await notifier.notify({
+        kind: "admin.test",
+        title: "MSWiki notification test",
+        body: "Zero-DNS admin notification pipeline check succeeded.",
+        actionUrl: `${pubUrl}/federation`,
+      })
+    );
+  }
+  const notifReadMatch = path.match(/^\/api\/v1\/admin\/notifications\/(\d+)\/read$/);
+  if (notifReadMatch && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    notifier.markRead(Number(notifReadMatch[1]));
+    return json({ ok: true });
+  }
+
+  // --- Auth (with in-surface password reset!) ---
+  if (path === "/api/v1/auth/me" && method === "GET") {
+    const userCount = (db.prepare("SELECT COUNT(*) AS c FROM users").get() as any).c;
+    return json({ user: auth.via === "none" ? null : auth, hasUsers: Number(userCount) > 0 });
+  }
+  if (path === "/api/v1/auth/register" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    const username = String(body.username || "").trim();
+    const email = String(body.email || "").trim();
+    const password = String(body.password || "");
+    if (!username || !email || password.length < 8) {
+      return json({ error: "Username, email, and password (8+ chars) are required." }, 400);
+    }
+    const existingCount = (db.prepare("SELECT COUNT(*) AS c FROM users").get() as any).c;
+    const role = Number(existingCount) === 0 ? "admin" : "editor";
+    try {
+      const info = db
+        .prepare("INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)")
+        .run(username, email, hashPassword(password), role);
+      const token = createSession(db, Number(info.lastInsertRowid));
+      return json(
+        { ok: true, user: { id: Number(info.lastInsertRowid), username, email, role } },
+        201,
+        { "Set-Cookie": buildSessionCookie(token, isHttps) }
+      );
+    } catch {
+      return json({ error: "Username or email already registered." }, 409);
+    }
+  }
+  if (path === "/api/v1/auth/login" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    const identifier = String(body.username || body.identifier || "").trim();
+    const password = String(body.password || "");
+    const user = db
+      .prepare("SELECT id, username, email, password_hash, role FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)")
+      .get(identifier, identifier) as any;
+    if (!user || !verifyPassword(password, user.password_hash)) {
+      return json({ error: "Invalid credentials." }, 401);
+    }
+    const token = createSession(db, Number(user.id));
+    return json(
+      { ok: true, user: { id: Number(user.id), username: user.username, email: user.email, role: user.role } },
+      200,
+      { "Set-Cookie": buildSessionCookie(token, isHttps) }
+    );
+  }
+  if (path === "/api/v1/auth/logout" && method === "POST") {
+    return json({ ok: true }, 200, { "Set-Cookie": clearSessionCookie(isHttps) });
+  }
+  if (path === "/api/v1/auth/reset/request" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    const { token } = createPasswordResetToken(db, String(body.identifier || ""));
+    // Never reveal whether an account exists in production; in local dev mode surface token in notice only if configured or return generic ok.
+    const exposeLocal = process.env.NODE_ENV !== "production" && !process.env.MAIL_API_KEY;
+    return json({
+      ok: true,
+      message: "If an account matches that username or email, a single-use reset token has been generated.",
+      ...(exposeLocal && token ? { devResetToken: token } : {}),
+    });
+  }
+  if (path === "/api/v1/auth/reset/confirm" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    const ok = consumePasswordResetToken(db, String(body.token || ""), String(body.newPassword || ""));
+    if (!ok) return json({ error: "Invalid or expired reset token (password must be 8+ chars)." }, 400);
+    return json({ ok: true, message: "Password updated and prior sessions revoked." }, 200, {
+      "Set-Cookie": clearSessionCookie(isHttps),
+    });
+  }
+
+  return json({ error: `Unknown endpoint: ${method} ${path}` }, 404);
+}
