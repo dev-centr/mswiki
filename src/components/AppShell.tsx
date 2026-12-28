@@ -42,6 +42,7 @@ export function AppShell(props: { children?: JSX.Element }) {
   const [user, setUser] = createSignal<AuthUser | null>(null);
   const [hasUsers, setHasUsers] = createSignal(false);
   const [unreadCount, setUnreadCount] = createSignal(0);
+  const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string; prefix: string }>>([]);
 
   const [searchOpen, setSearchOpen] = createSignal(false);
   const [searchQuery, setSearchQuery] = createSignal("");
@@ -79,6 +80,17 @@ export function AppShell(props: { children?: JSX.Element }) {
     }
   };
 
+  const loadRelatedWikis = async () => {
+    try {
+      const res = await fetch("/api/v1/federation/subscriptions?footer=1");
+      if (!res.ok) return;
+      const data = await res.json();
+      setRelatedWikis(Array.isArray(data.subscriptions) ? data.subscriptions : []);
+    } catch {
+      // Ignore network errors during SSR/boot
+    }
+  };
+
   onSettled(() => {
     if (typeof document !== "undefined") {
       setDark(document.documentElement.classList.contains("dark"));
@@ -91,6 +103,7 @@ export function AppShell(props: { children?: JSX.Element }) {
       };
       window.addEventListener("keydown", onKey);
       void refreshAuth();
+      void loadRelatedWikis();
       return () => window.removeEventListener("keydown", onKey);
     }
   });
@@ -352,7 +365,13 @@ export function AppShell(props: { children?: JSX.Element }) {
               </p>
               <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 <a href="/.well-known/wiki-federation.json" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
-                  Federation v1 JSON
+                  Federation v1.1 JSON
+                </a>
+                <a href="/feeds/uuid-map.atom" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
+                  UUID Map Atom
+                </a>
+                <a href="/feeds/changes.rss" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
+                  Changes RSS
                 </a>
                 <a href="/.well-known/design-system.kdl" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
                   design-system.kdl
@@ -379,6 +398,20 @@ export function AppShell(props: { children?: JSX.Element }) {
                   HCI Nerdz
                 </a>
               </div>
+              <Show when={relatedWikis().length > 0}>
+                <div class="pt-2 space-y-1">
+                  <div class="eyebrow">Related Wikis (Unofficial Links)</div>
+                  <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-secondary)]">
+                    <For each={relatedWikis()}>
+                      {(w) => (
+                        <a href={w.base_url} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent-primary)]" title={`One-way subscription (${w.prefix}:) — no mutual endorsement`}>
+                          {w.display_name}
+                        </a>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              </Show>
             </div>
           </div>
         </footer>

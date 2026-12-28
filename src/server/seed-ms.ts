@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { deterministicUuid } from "./federation.ts";
 import { GraphRepository, type EdgeType, type EntityKind } from "./graph.ts";
 import { renderWikiMarkup } from "./render.ts";
 
@@ -567,7 +568,19 @@ export function seedMsWikiDatabase(db: DatabaseSync): { pagesSeeded: number; nod
       sliceTags: p.sliceTags ?? [],
       metadata: p.aliases ? { aliases: p.aliases } : {},
     });
+    db.prepare(
+      "INSERT OR IGNORE INTO page_identities (page_id, page_uuid, previous_slugs_json, updated_at) VALUES (?, ?, '[]', ?)"
+    ).run(pageId, deterministicUuid(`mswiki:${p.slug}`), new Date().toISOString());
     nodeKeyToPageId.set(p.nodeKey, pageId);
+  }
+
+  // Initial core-model ledger entry so Atom/RSS feeds are populated from first boot
+  const eventCount = (db.prepare("SELECT COUNT(*) AS c FROM entity_change_events").get() as { c: number }).c;
+  if (eventCount === 0) {
+    db.prepare(
+      `INSERT INTO entity_change_events (event_uuid, event_type, title, summary, model_version, payload_json, created_at)
+       VALUES (?, 'core_model.changed', 'MSWiki core model 1.0.0 initialized', 'Initial Microsoft ecosystem graph taxonomy, Tier-1 anchors, and UUID map published.', '1.0.0', '{"version":"1.0.0"}', ?)`
+    ).run(deterministicUuid("mswiki:event:core-model:1.0.0"), new Date().toISOString());
   }
 
   for (const e of SEED_EDGES) {

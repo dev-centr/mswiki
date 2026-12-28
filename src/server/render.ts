@@ -43,6 +43,7 @@ export function renderWikiMarkup(
   opts?: {
     knownSlugs?: Set<string>;
     peerMap?: Map<string, string>;
+    resolveRemote?: (prefix: string, target: string) => { remoteUrl: string; remoteTitle?: string; drifted?: boolean } | null;
   }
 ): RenderResult {
   const lines = raw.replace(/\r\n/g, "\n").split("\n");
@@ -60,20 +61,36 @@ export function renderWikiMarkup(
 
     safe = escapeHtml(safe);
 
-    // Wiki links: [[Target|Label]] or [[peer:Target|Label]]
+    // Wiki links: [[Target|Label]], [[peer:Slug|Label]], or rename-safe [[peer@uuid|Label]]
     safe = safe.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, rawTarget: string, rawLabel?: string) => {
       const target = rawTarget.trim();
       const label = (rawLabel || target.replace(/_/g, " ")).trim();
+      const atMatch = target.match(/^([a-zA-Z0-9_-]+)@([0-9a-fA-F-]{8,})$/);
+      if (atMatch) {
+        const prefix = atMatch[1].toLowerCase();
+        const uuid = atMatch[2];
+        peerLinks.push({ prefix, slug: uuid });
+        const resolved = opts?.resolveRemote?.(prefix, uuid);
+        if (resolved?.remoteUrl) {
+          const textLabel = rawLabel ? rawLabel.trim() : resolved.remoteTitle || uuid;
+          return `<a class="${resolved.drifted ? "wikilink-red" : "wikilink-peer"}" href="${escapeHtml(resolved.remoteUrl)}" target="_blank" rel="noopener noreferrer" title="UUID-resolved interwiki link (${escapeHtml(prefix)}@${escapeHtml(uuid)})">${escapeHtml(textLabel)} ↗</a>`;
+        }
+        return `<a class="wikilink-red" href="/federation" title="Unsubscribed UUID prefix ${escapeHtml(prefix)}">${escapeHtml(label)}</a>`;
+      }
       const colonIdx = target.indexOf(":");
       if (colonIdx > 0 && !target.startsWith("http")) {
         const prefix = target.slice(0, colonIdx).toLowerCase();
         const remoteSlug = target.slice(colonIdx + 1).replace(/\s+/g, "_");
         peerLinks.push({ prefix, slug: remoteSlug });
+        const resolved = opts?.resolveRemote?.(prefix, remoteSlug);
+        if (resolved?.remoteUrl) {
+          return `<a class="${resolved.drifted ? "wikilink-red" : "wikilink-peer"}" href="${escapeHtml(resolved.remoteUrl)}" target="_blank" rel="noopener noreferrer" title="Subscribed interwiki link ${escapeHtml(prefix)}">${escapeHtml(label)} ↗</a>`;
+        }
         const peerBase = opts?.peerMap?.get(prefix);
         if (peerBase) {
-          return `<a class="wikilink-peer" href="${escapeHtml(peerBase.replace(/\/$/, ""))}/wiki/${encodeURIComponent(remoteSlug)}" target="_blank" rel="noopener noreferrer" title="Federated peer ${escapeHtml(prefix)}">${escapeHtml(label)} ↗</a>`;
+          return `<a class="wikilink-peer" href="${escapeHtml(peerBase.replace(/\/$/, ""))}/wiki/${encodeURIComponent(remoteSlug)}" target="_blank" rel="noopener noreferrer" title="Interwiki link ${escapeHtml(prefix)}">${escapeHtml(label)} ↗</a>`;
         }
-        return `<a class="wikilink-red" href="/federation" title="Unconnected peer prefix ${escapeHtml(prefix)}">${escapeHtml(prefix)}:${escapeHtml(label)}</a>`;
+        return `<a class="wikilink-red" href="/federation" title="Unsubscribed prefix ${escapeHtml(prefix)}">${escapeHtml(prefix)}:${escapeHtml(label)}</a>`;
       }
       const slug = target.replace(/\s+/g, "_");
       internalLinks.add(slug);

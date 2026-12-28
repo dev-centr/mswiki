@@ -11,7 +11,8 @@ import {
   resolveAuth,
   verifyPassword,
 } from "./auth.ts";
-import { FederationService } from "./federation.ts";
+import { renderAtomFeed, renderRssFeed } from "./feeds.ts";
+import { APPROVAL_CAPABILITIES, FederationService, PERMISSIONLESS_CAPABILITIES } from "./federation.ts";
 import { GraphRepository } from "./graph.ts";
 import { AdminNotifier } from "./notifier.ts";
 import { renderWikiMarkup } from "./render.ts";
@@ -66,6 +67,7 @@ export async function handleApiRequest(
   // Fast exit for non-API / non-meta routes so SSR handles pages
   if (
     !path.startsWith("/api/") &&
+    !path.startsWith("/feeds/") &&
     path !== "/healthz" &&
     path !== "/robots.txt" &&
     path !== "/sitemap.xml" &&
@@ -237,13 +239,20 @@ export async function handleApiRequest(
 
       const knownSlugs = new Set((db.prepare("SELECT slug FROM pages").all() as any[]).map((r) => r.slug));
       knownSlugs.add(normSlug);
-      const peerMap = new Map<string, string>();
-      for (const p of fed.listPeers(false)) peerMap.set(p.prefix, p.base_url);
-      const rendered = renderWikiMarkup(content, { knownSlugs, peerMap });
+      const peerMap = fed.getPrefixBaseMap();
+      const rendered = renderWikiMarkup(content, {
+        knownSlugs,
+        peerMap,
+        resolveRemote: (prefix, target) => {
+          const r = fed.resolveRemoteTarget(prefix, target);
+          return r.remoteUrl ? { remoteUrl: r.remoteUrl, remoteTitle: r.remoteTitle, drifted: r.drifted } : null;
+        },
+      });
       const sizeBytes = Buffer.byteLength(content);
       const now = new Date().toISOString();
 
       let page = db.prepare("SELECT id, latest_rev_id FROM pages WHERE slug = ?").get(normSlug) as any;
+      const isNew = !page;
       let delta = sizeBytes;
       if (!page) {
         const ins = db
@@ -275,8 +284,59 @@ export async function handleApiRequest(
       db.prepare("DELETE FROM pages_fts WHERE slug = ?").run(normSlug);
       db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, '', ?)").run(normSlug, title, rendered.plainText);
 
-      return json({ ok: true, slug: normSlug, revId: Number(revInfo.lastInsertRowid) });
+      const ident = fed.ensurePageIdentity(Number(page.id), normSlug);
+      const ev = fed.recordChangeEvent({
+        eventType: isNew ? "page.created" : "page.updated",
+        entityUuid: ident.pageUuid,
+        slug: normSlug,
+        title,
+        summary,
+      });
+      await fed.dispatchWebhooksForEvent(ev, opts?.fetchImpl).catch(() => {});
+
+      return json({ ok: true, slug: normSlug, uuid: ident.pageUuid, revId: Number(revInfo.lastInsertRowid) });
     }
+  }
+
+  const pageMoveMatch = path.match(/^\/api\/v1\/pages\/([^/]+)\/move$/);
+  if (pageMoveMatch && method === "POST") {
+    if (auth.via === "none") return json({ error: "Sign in required to move pages" }, 401);
+    const oldSlug = decodeURIComponent(pageMoveMatch[1]);
+    const body = (await req.json().catch(() => ({}))) as any;
+    const rawTo = String(body.to || body.newSlug || "").trim();
+    if (!rawTo) return json({ error: "Target slug 'to' is required" }, 400);
+    const newSlug = slugifyTitle(rawTo);
+    const newTitle = String(body.newTitle || rawTo.replace(/_/g, " ")).trim();
+    const page = db.prepare("SELECT * FROM pages WHERE slug = ? AND is_deleted = 0").get(oldSlug) as any;
+    if (!page) return json({ error: "Page not found" }, 404);
+    const existingTarget = db.prepare("SELECT id FROM pages WHERE slug = ? AND id != ?").get(newSlug, page.id) as any;
+    if (existingTarget) return json({ error: `Target slug "${newSlug}" already exists` }, 409);
+
+    const now = new Date().toISOString();
+    const ident = fed.recordPreviousSlug(Number(page.id), oldSlug);
+    db.prepare("UPDATE pages SET slug = ?, title = ?, full_title = ?, updated_at = ? WHERE id = ?").run(
+      newSlug,
+      newTitle,
+      newTitle,
+      now,
+      page.id
+    );
+    db.prepare("DELETE FROM pages_fts WHERE slug = ?").run(oldSlug);
+    db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, '', ?)").run(
+      newSlug,
+      newTitle,
+      String(page.plain_text || "")
+    );
+    const ev = fed.recordChangeEvent({
+      eventType: "page.renamed",
+      entityUuid: ident.pageUuid,
+      slug: newSlug,
+      oldSlug,
+      title: newTitle,
+      summary: String(body.summary || `Moved from ${oldSlug} to ${newSlug}`),
+    });
+    await fed.dispatchWebhooksForEvent(ev, opts?.fetchImpl).catch(() => {});
+    return json({ ok: true, uuid: ident.pageUuid, from: oldSlug, to: newSlug, previousSlugs: ident.previousSlugs });
   }
 
   // --- Graph & Slices ---
@@ -351,9 +411,203 @@ export async function handleApiRequest(
     return json({ badges: graph.listBadges() });
   }
 
-  // --- Federation v1 ---
+  // --- Layer 1: Permissionless Public UUID Map, Delta Cursor, Atom/RSS Feeds & WebSub Webhooks ---
+  if (path === "/api/v1/federation/uuid-map" && method === "GET") {
+    const { map, etag } = fed.buildUuidMap(pubUrl, siteName);
+    if (req.headers.get("if-none-match") === etag) {
+      return new Response(null, { status: 304, headers: { ETag: etag } });
+    }
+    return json(map, 200, { ETag: etag, "Cache-Control": "public, max-age=30" });
+  }
+  if (path === "/api/v1/federation/uuid-map/changes" && method === "GET") {
+    const sinceRaw = url.searchParams.get("since");
+    const typesRaw = url.searchParams.get("types");
+    const types = typesRaw ? typesRaw.split(",").map((t) => t.trim()).filter(Boolean) : undefined;
+    const events = fed.listChangeEvents({
+      since: sinceRaw !== null ? Number(sinceRaw) : undefined,
+      types,
+      limit: url.searchParams.get("limit") ? Number(url.searchParams.get("limit")) : 200,
+    });
+    return json({
+      protocolVersion: "1.1",
+      coreModelVersion: fed.getCoreModelVersion(),
+      latestCursor: fed.getLatestCursor(),
+      events,
+    });
+  }
+  if (path === "/feeds/uuid-map.atom" && method === "GET") {
+    const events = fed.listChangeEvents({ limit: 80 });
+    const xml = renderAtomFeed({
+      id: `${pubUrl}/feeds/uuid-map.atom`,
+      title: `${siteName} — UUID Map & Core Model Changes`,
+      subtitle: "Permissionless feed of page renames, deletions, UUID updates, and core-model version bumps.",
+      selfUrl: `${pubUrl}/feeds/uuid-map.atom`,
+      alternateUrl: `${pubUrl}/federation`,
+      items: events.map((ev) => ({
+        id: `urn:uuid:${ev.event_uuid}`,
+        title: `[${ev.event_type}] ${ev.title || ev.slug || ev.entity_uuid || "change"}`,
+        link: ev.slug ? `${pubUrl}/wiki/${encodeURIComponent(ev.slug)}` : `${pubUrl}/federation`,
+        summary: ev.summary || (ev.old_slug ? `Renamed from ${ev.old_slug} to ${ev.slug} (uuid: ${ev.entity_uuid})` : `Model ${ev.model_version}`),
+        updatedAt: ev.created_at,
+        category: ev.event_type,
+      })),
+    });
+    return new Response(xml, { status: 200, headers: { "Content-Type": "application/atom+xml; charset=utf-8" } });
+  }
+  if (path === "/feeds/changes.rss" && method === "GET") {
+    const events = fed.listChangeEvents({ limit: 60 });
+    const xml = renderRssFeed({
+      title: `${siteName} — Recent Changes & Core Model Feed`,
+      description: "RSS 2.0 stream of public wiki changes, renames, and core-model updates.",
+      link: `${pubUrl}/`,
+      selfUrl: `${pubUrl}/feeds/changes.rss`,
+      items: events.map((ev) => ({
+        id: `urn:uuid:${ev.event_uuid}`,
+        title: `[${ev.event_type}] ${ev.title || ev.slug || ev.model_version}`,
+        link: ev.slug ? `${pubUrl}/wiki/${encodeURIComponent(ev.slug)}` : `${pubUrl}/federation`,
+        summary: ev.summary || `${ev.event_type} (model ${ev.model_version})`,
+        updatedAt: ev.created_at,
+        category: ev.event_type,
+      })),
+    });
+    return new Response(xml, { status: 200, headers: { "Content-Type": "application/rss+xml; charset=utf-8" } });
+  }
+  const pageFeedMatch = path.match(/^\/feeds\/page\/([^/]+)$/);
+  if (pageFeedMatch && method === "GET") {
+    const rawId = decodeURIComponent(pageFeedMatch[1]).replace(/\.atom$/i, "");
+    let page = db.prepare("SELECT * FROM pages WHERE slug = ?").get(rawId) as any;
+    let pageUuid = "";
+    if (!page) {
+      const ident = db.prepare("SELECT page_id, page_uuid FROM page_identities WHERE page_uuid = ?").get(rawId) as any;
+      if (ident) {
+        pageUuid = ident.page_uuid;
+        page = db.prepare("SELECT * FROM pages WHERE id = ?").get(ident.page_id) as any;
+      }
+    }
+    if (!page) return new Response("Page not found", { status: 404 });
+    if (!pageUuid) pageUuid = fed.ensurePageIdentity(Number(page.id), String(page.slug)).pageUuid;
+    const events = fed.listChangeEvents({ entityUuid: pageUuid, limit: 40 });
+    const xml = renderAtomFeed({
+      id: `urn:uuid:${pageUuid}`,
+      title: `${page.full_title} — ${siteName} Page Feed`,
+      subtitle: `Change feed for page UUID ${pageUuid}`,
+      selfUrl: `${pubUrl}/feeds/page/${encodeURIComponent(pageUuid)}.atom`,
+      alternateUrl: `${pubUrl}/wiki/${encodeURIComponent(page.slug)}`,
+      updatedAt: events[0]?.created_at || page.updated_at,
+      items: events.map((ev) => ({
+        id: `urn:uuid:${ev.event_uuid}`,
+        title: `[${ev.event_type}] ${ev.title || page.full_title}`,
+        link: `${pubUrl}/wiki/${encodeURIComponent(ev.slug || page.slug)}`,
+        summary: ev.summary || (ev.old_slug ? `Renamed from ${ev.old_slug} to ${ev.slug}` : ev.event_type),
+        updatedAt: ev.created_at,
+        category: ev.event_type,
+      })),
+    });
+    return new Response(xml, { status: 200, headers: { "Content-Type": "application/atom+xml; charset=utf-8" } });
+  }
+  if (path === "/api/v1/federation/webhooks/subscribe" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.callbackUrl) return json({ error: "callbackUrl is required" }, 400);
+    try {
+      const sub = await fed.subscribeWebhook({
+        callbackUrl: String(body.callbackUrl),
+        topics: Array.isArray(body.topics) ? body.topics.map(String) : undefined,
+        secret: body.secret ? String(body.secret) : undefined,
+        fetchImpl: opts?.fetchImpl,
+        skipVerify: Boolean(body.skipVerify),
+      });
+      return json({ ok: true, id: sub.id, callbackUrl: sub.callbackUrl, topics: sub.topics, status: sub.status }, 201);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  if (path === "/api/v1/federation/webhooks/unsubscribe" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.callbackUrl) return json({ error: "callbackUrl is required" }, 400);
+    return json({ ok: fed.unsubscribeWebhook(String(body.callbackUrl)) });
+  }
+  if (path === "/api/v1/federation/subscriptions" && method === "GET") {
+    return json({ subscriptions: fed.listSubscriptions(url.searchParams.get("footer") === "1") });
+  }
+  if (path === "/api/v1/federation/subscriptions" && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.baseUrl || !body.prefix) return json({ error: "baseUrl and prefix are required" }, 400);
+    try {
+      const res = await fed.createOneWaySubscription({
+        baseUrl: String(body.baseUrl),
+        prefix: String(body.prefix),
+        displayName: body.displayName ? String(body.displayName) : undefined,
+        listingKind: body.listingKind ? String(body.listingKind) : undefined,
+        showInFooter: Boolean(body.showInFooter),
+        registerWebhook: Boolean(body.registerWebhook),
+        localPublicUrl: pubUrl,
+        fetchImpl: opts?.fetchImpl,
+        skipWebhookVerify: Boolean(body.skipWebhookVerify),
+      });
+      return json(res, 201);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  const subSyncMatch = path.match(/^\/api\/v1\/federation\/subscriptions\/([^/]+)\/sync$/);
+  if (subSyncMatch && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    try {
+      return json(await fed.syncSubscription(decodeURIComponent(subSyncMatch[1]), opts?.fetchImpl));
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  const subDelMatch = path.match(/^\/api\/v1\/federation\/subscriptions\/([^/]+)$/);
+  if (subDelMatch && method === "DELETE") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    const ok = fed.deleteSubscription(decodeURIComponent(subDelMatch[1]));
+    return ok ? json({ ok: true }) : json({ error: "Subscription not found" }, 404);
+  }
+  if (path === "/api/v1/federation/resolve" && method === "GET") {
+    const prefix = url.searchParams.get("prefix") || "";
+    const target = url.searchParams.get("target") || "";
+    if (!prefix || !target) return json({ error: "prefix and target are required" }, 400);
+    return json(fed.resolveRemoteTarget(prefix, target));
+  }
+  const whRecvMatch = path.match(/^\/api\/v1\/federation\/webhooks\/receive\/([^/]+)$/);
+  if (whRecvMatch && method === "GET") {
+    const challenge = url.searchParams.get("hub.challenge") || "";
+    if (!challenge) return new Response("Missing hub.challenge", { status: 400 });
+    return new Response(challenge, { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+  if (whRecvMatch && method === "POST") {
+    const rawBody = await req.text();
+    const sig = req.headers.get("x-wiki-signature-256");
+    try {
+      return json(fed.receiveSubscriptionWebhook(decodeURIComponent(whRecvMatch[1]), rawBody, sig));
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 401);
+    }
+  }
+  if (path === "/api/v1/federation/core-model/bump" && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.version) return json({ error: "version is required" }, 400);
+    try {
+      return json(await fed.bumpCoreModelVersion({ version: String(body.version), summary: String(body.summary || ""), fetchImpl: opts?.fetchImpl }));
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+
+  // --- Federation v1.1 (Layer 2 + UI summary) ---
   if (path === "/api/v1/federation/peers" && method === "GET") {
     return json({
+      protocolVersion: "1.1",
+      coreModelVersion: fed.getCoreModelVersion(),
+      capabilityMatrix: {
+        permissionless: PERMISSIONLESS_CAPABILITIES,
+        approvalRequired: APPROVAL_CAPABILITIES,
+      },
+      subscriptions: fed.listSubscriptions(false),
+      webhookCount: fed.listWebhookSubscribers().length,
       peers: fed.listPeers(auth.role === "admin"),
       cachedSlugs: fed.listCachedSlugs(100),
       descriptorUrl: `${pubUrl}/.well-known/wiki-federation.json`,
@@ -376,9 +630,10 @@ export async function handleApiRequest(
         callbackUrl: body.callbackUrl,
         challengeNonce: body.challengeNonce,
         requesterNote: body.requesterNote,
+        requestedScopes: Array.isArray(body.requestedScopes) ? body.requestedScopes.map(String) : undefined,
         reviewUrlBase: `${pubUrl}/federation`,
       });
-      return json({ ok: true, handshake: { id: hs.id, status: hs.status } }, 202);
+      return json({ ok: true, handshake: { id: hs.id, status: hs.status, requestedScopes: hs.requested_scopes } }, 202);
     } catch (err) {
       return json({ error: err instanceof Error ? err.message : String(err) }, 400);
     }
@@ -393,6 +648,7 @@ export async function handleApiRequest(
         localSiteName: siteName,
         targetPeerUrl: String(body.targetPeerUrl),
         proposedPrefixForTarget: body.proposedPrefixForTarget,
+        requestedScopes: Array.isArray(body.requestedScopes) ? body.requestedScopes.map(String) : undefined,
         note: body.note,
         fetchImpl: opts?.fetchImpl,
         skipDiscovery: Boolean(body.skipDiscovery),
@@ -412,6 +668,7 @@ export async function handleApiRequest(
         adminUser: auth.username,
         localPublicUrl: pubUrl,
         localSiteName: siteName,
+        grantedScopes: Array.isArray(body.grantedScopes) ? body.grantedScopes.map(String) : undefined,
         fetchImpl: opts?.fetchImpl,
         skipCallback: Boolean(body.skipCallback),
       });

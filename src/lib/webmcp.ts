@@ -34,10 +34,40 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
           { path: "/explore", label: "Graph & Slice Explorer" },
           { path: "/federation", label: "Wiki Federation & Admin Inbox" },
           { path: "/pipeline", label: "Deterministic Seeding & Helium Batch Pipeline" },
-          { path: "/.well-known/wiki-federation.json", label: "Federation Protocol v1 Descriptor" },
+          { path: "/.well-known/wiki-federation.json", label: "Federation Protocol v1.1 Descriptor" },
+          { path: "/api/v1/federation/uuid-map", label: "Public UUID Map (ETag)" },
+          { path: "/feeds/uuid-map.atom", label: "UUID Map & Core Model Atom Feed" },
+          { path: "/feeds/changes.rss", label: "Recent Changes RSS 2.0 Feed" },
           { path: "/.well-known/design-system.kdl", label: "Design System Spec (KDL)" },
         ],
       }),
+    },
+    {
+      name: "get_uuid_map_feeds",
+      description: "Fetch the permissionless UUID map feed links, core model version, and capability matrix.",
+      inputSchema: { type: "object", properties: {} },
+      execute: async () => {
+        const res = await fetch("/.well-known/wiki-federation.json");
+        return res.json();
+      },
+    },
+    {
+      name: "resolve_interwiki_link",
+      description: "Resolve a cross-wiki link target by UUID, slug, or previous slug against subscribed UUID maps or partners.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          prefix: { type: "string", description: "Interwiki prefix (e.g., antora)" },
+          target: { type: "string", description: "Page UUID or slug" },
+        },
+        required: ["prefix", "target"],
+      },
+      execute: async (args) => {
+        const prefix = String(args.prefix || "");
+        const target = String(args.target || "");
+        const res = await fetch(`/api/v1/federation/resolve?prefix=${encodeURIComponent(prefix)}&target=${encodeURIComponent(target)}`);
+        return res.json();
+      },
     },
     {
       name: "search_mswiki",

@@ -16,6 +16,8 @@ export default function Document(props: { children: JSX.Element }) {
           content="Unofficial Microsoft ecosystem knowledge graph wiki — multi-slice hierarchy projections, focus-relative ego-graph navigation, build-scoped claim provenance, and federated interwiki linking."
         />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="alternate" type="application/atom+xml" title="MSWiki UUID Map & Core Model Changes (Atom)" href="/feeds/uuid-map.atom" />
+        <link rel="alternate" type="application/rss+xml" title="MSWiki Recent Changes & Core Model Feed (RSS)" href="/feeds/changes.rss" />
         <link rel="preload" as="font" type="font/woff2" href={plusJakartaLatinUrl} crossorigin="" />
         <link rel="preload" as="font" type="font/woff2" href={ibmPlexSansLatinUrl} crossorigin="" />
         <script>{THEME_BOOT_SCRIPT}</script>

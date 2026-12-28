@@ -155,3 +155,144 @@ test("generate-helium-batch.mjs --dry-run emits valid Batch estimate", () => {
   assert.equal(parsed.batchCacheWriteFee, 0);
   assert.ok(parsed.estimatedBatchUsd < parsed.estimatedStandardUsd);
 });
+
+test("Federation v1.1 supports permissionless UUID-map subscriptions, ETag 304, renames, WebSub webhooks, feeds, and core-model bumps", async () => {
+  const dbA = makeTestDb();
+  const dbB = makeTestDb();
+  process.env.MSWIKI_API_TOKEN = "test-v11-admin";
+  try {
+    const authHeaders = { Authorization: "Bearer test-v11-admin", "Content-Type": "application/json" };
+    const routeFetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input.url;
+      const req = new Request(url, init);
+      if (url.startsWith("http://wiki-a.test")) {
+        return handleApiRequest(req, { db: dbA, fetchImpl: routeFetch });
+      }
+      if (url.startsWith("http://wiki-b.test")) {
+        return handleApiRequest(req, { db: dbB, fetchImpl: routeFetch });
+      }
+      throw new Error(`Unexpected URL in test: ${url}`);
+    };
+
+    // 1. Discovery descriptor exposes v1.1 capability matrix & public endpoints
+    const disc = await (await routeFetch("http://wiki-a.test/.well-known/wiki-federation.json")).json();
+    assert.equal(disc.protocolVersion, "1.1");
+    assert.ok(disc.capabilityMatrix.permissionless.some((c) => c.id === "uuid_map_crosslink"));
+    assert.ok(disc.capabilityMatrix.approvalRequired.some((c) => c.id === "official_partner"));
+
+    // 2. Public UUID map supports ETag + 304 Not Modified
+    const mapRes = await routeFetch("http://wiki-a.test/api/v1/federation/uuid-map");
+    assert.equal(mapRes.status, 200);
+    const etag = mapRes.headers.get("etag");
+    assert.ok(etag);
+    const mapData = await mapRes.json();
+    assert.ok(mapData.entries.length >= 20);
+    const notMod = await routeFetch("http://wiki-a.test/api/v1/federation/uuid-map", {
+      headers: { "If-None-Match": etag },
+    });
+    assert.equal(notMod.status, 304);
+
+    // 3. Wiki B creates a one-way subscription to Wiki A (NO approval required on Wiki A) + registers WebSub webhook
+    const subRes = await routeFetch("http://wiki-b.test/api/v1/federation/subscriptions", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({
+        baseUrl: "http://wiki-a.test",
+        prefix: "wikia",
+        displayName: "Wiki A",
+        showInFooter: true,
+        registerWebhook: true,
+      }),
+    });
+    assert.equal(subRes.status, 201);
+    const subJson = await subRes.json();
+    assert.equal(subJson.webhookRegistered, true);
+    assert.ok(subJson.syncedCount >= 20);
+
+    // Related Wikis footer endpoint returns Wiki A with zero approval
+    const footerRes = await (await routeFetch("http://wiki-b.test/api/v1/federation/subscriptions?footer=1")).json();
+    assert.equal(footerRes.subscriptions.length, 1);
+    assert.equal(footerRes.subscriptions[0].prefix, "wikia");
+
+    // 4. Rename a page on Wiki A -> UUID preserved, HMAC webhook pushes to Wiki B
+    const targetSlug = "WinSxS_and_Component_Store";
+    const beforeEntry = mapData.entries.find((e) => e.slug === targetSlug);
+    assert.ok(beforeEntry);
+
+    const moveRes = await routeFetch(`http://wiki-a.test/api/v1/pages/${targetSlug}/move`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ to: "Windows_Component_Store", summary: "Canonical rename test" }),
+    });
+    assert.equal(moveRes.status, 200);
+    const moved = await moveRes.json();
+    assert.equal(moved.uuid, beforeEntry.uuid);
+
+    // 5. Wiki B resolves both by UUID and old slug (drifted: true)
+    const byUuid = await (
+      await routeFetch(`http://wiki-b.test/api/v1/federation/resolve?prefix=wikia&target=${encodeURIComponent(beforeEntry.uuid)}`)
+    ).json();
+    assert.equal(byUuid.found, true);
+    assert.equal(byUuid.resolvedBy, "uuid");
+    assert.equal(byUuid.slug, "Windows_Component_Store");
+
+    const byOld = await (
+      await routeFetch(`http://wiki-b.test/api/v1/federation/resolve?prefix=wikia&target=${encodeURIComponent(targetSlug)}`)
+    ).json();
+    assert.equal(byOld.found, true);
+    assert.equal(byOld.resolvedBy, "previous_slug");
+    assert.equal(byOld.drifted, true);
+    assert.equal(byOld.slug, "Windows_Component_Store");
+
+    // 6. Core model version bump pushes webhook and surfaces in Atom, RSS, and per-page Atom feeds
+    const bumpRes = await routeFetch("http://wiki-a.test/api/v1/federation/core-model/bump", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ version: "1.1.0", summary: "Added provenance claim fields" }),
+    });
+    assert.equal(bumpRes.status, 200);
+
+    const atomRes = await routeFetch("http://wiki-a.test/feeds/uuid-map.atom");
+    assert.equal(atomRes.status, 200);
+    assert.match(atomRes.headers.get("content-type") || "", /application\/atom\+xml/i);
+    const atomXml = await atomRes.text();
+    assert.ok(atomXml.includes("core_model.changed"));
+    assert.ok(atomXml.includes("1.1.0"));
+
+    const rssRes = await routeFetch("http://wiki-a.test/feeds/changes.rss");
+    assert.equal(rssRes.status, 200);
+    assert.match(rssRes.headers.get("content-type") || "", /application\/rss\+xml/i);
+    const rssXml = await rssRes.text();
+    assert.ok(rssXml.includes('<rss version="2.0"'));
+    assert.ok(rssXml.includes("page.renamed"));
+
+    const pageAtom = await routeFetch(`http://wiki-a.test/feeds/page/${encodeURIComponent(beforeEntry.uuid)}.atom`);
+    assert.equal(pageAtom.status, 200);
+    const pageAtomXml = await pageAtom.text();
+    assert.ok(pageAtomXml.includes("Windows_Component_Store"));
+
+    // 7. Scoped partnership handshake preserves requested/granted scopes and enforces admin gate
+    const hsReq = await routeFetch("http://wiki-a.test/api/v1/federation/handshake/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        handshakeId: "hs_scoped_1",
+        peerUrl: "http://wiki-b.test",
+        peerName: "Wiki B",
+        proposedPrefix: "wikib",
+        requestedScopes: ["official_partner", "badge_trust"],
+      }),
+    });
+    assert.equal(hsReq.status, 202);
+    const approveRes = await routeFetch("http://wiki-a.test/api/v1/federation/handshake/hs_scoped_1/approve", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ grantedScopes: ["badge_trust"], skipCallback: true }),
+    });
+    assert.equal(approveRes.status, 200);
+    const approved = await approveRes.json();
+    assert.deepEqual(approved.peer.granted_scopes, ["badge_trust"]);
+  } finally {
+    delete process.env.MSWIKI_API_TOKEN;
+  }
+});
