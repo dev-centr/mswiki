@@ -425,7 +425,7 @@ export function AppShell(props: { children?: JSX.Element }) {
           <Dialog.Portal>
             <Dialog.Overlay class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs" />
             <div class="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]">
-              <Dialog.Content class="w-full max-w-xl rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-4 shadow-[var(--shadow-dialog)]">
+              <Dialog.Content class="w-full max-w-xl rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-4 shadow-[var(--shadow-dialog)] focus:outline-none focus-visible:outline-none">
                 <div class="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
                   <SearchIcon class="h-4 w-4 text-[var(--ink-muted)]" />
                   <input
@@ -433,7 +433,7 @@ export function AppShell(props: { children?: JSX.Element }) {
                     value={searchQuery()}
                     onInput={(e) => void runSearch(e.currentTarget.value)}
                     placeholder="Search Windows subsystems, Registry, ViVe, Entra ID, sources…"
-                    class="w-full bg-transparent text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                    class="w-full bg-transparent text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus-visible:outline-none"
                     autofocus
                   />
                   <Dialog.CloseButton class="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] cursor-pointer" aria-label="Close search">

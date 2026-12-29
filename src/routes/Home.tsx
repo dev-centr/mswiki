@@ -179,7 +179,7 @@ export default function Home() {
                       value={query()}
                       onInput={(e) => setQuery(e.currentTarget.value)}
                       placeholder="Try WinSxS, ViVe, Entra ID, ADMX, Phone Link…"
-                      class="h-11 w-full bg-transparent pl-9 pr-3 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                      class="h-11 w-full bg-transparent pl-9 pr-3 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus-visible:outline-none"
                     />
                   </div>
                   <button
