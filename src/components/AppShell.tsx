@@ -69,16 +69,17 @@ export function AppShell(props: { children?: JSX.Element }) {
   ];
 
   const [visibleCount, setVisibleCount] = createSignal(navLinks.length);
+  const [searchMode, setSearchMode] = createSignal<"full" | "compact" | "icon">("full");
   const [menuOpen, setMenuOpen] = createSignal(false);
 
   let headerRowRef: HTMLDivElement | undefined;
   let brandRef: HTMLAnchorElement | undefined;
-  let rightStaticRef: HTMLDivElement | undefined;
+  let rightOtherRef: HTMLDivElement | undefined;
   let measureRef: HTMLDivElement | undefined;
 
   const recomputeNav = () => {
     if (typeof window === "undefined") return;
-    if (!headerRowRef || !brandRef || !rightStaticRef || !measureRef) return;
+    if (!headerRowRef || !brandRef || !rightOtherRef || !measureRef) return;
     const kids = Array.from(measureRef.children) as HTMLElement[];
     if (kids.length === 0) return;
     const widths = kids.map((el) => el.offsetWidth);
@@ -87,13 +88,39 @@ export function AppShell(props: { children?: JSX.Element }) {
     const rowStyle = window.getComputedStyle(headerRowRef);
     const padX = (parseFloat(rowStyle.paddingLeft) || 0) + (parseFloat(rowStyle.paddingRight) || 0);
     const innerWidth = headerRowRef.clientWidth - padX;
-    const freeNoMenu = innerWidth - brandRef.offsetWidth - rightStaticRef.offsetWidth - 36;
-    if (totalAll <= freeNoMenu) {
+
+    // Monotonic ladder: compact search (full -> compact -> icon) BEFORE truncating any nav link.
+    // rightOtherRef excludes both search and hamburger so ResizeObserver never oscillates.
+    const SEARCH_FULL_W = 208; // w-52
+    const SEARCH_COMPACT_W = 144; // w-36
+    const SEARCH_ICON_W = 36; // h-9 w-9
+    const SEARCH_GAP = 8; // gap-2
+    const HAMBURGER_W = 44; // 36px button + 8px gap
+    const baseFree = innerWidth - brandRef.offsetWidth - rightOtherRef.offsetWidth - 44;
+    const avail = (searchW: number, hasMenu: boolean) =>
+      baseFree - (searchW + SEARCH_GAP) - (hasMenu ? HAMBURGER_W : 0);
+
+    if (totalAll <= avail(SEARCH_FULL_W, false)) {
+      setSearchMode("full");
       setVisibleCount(widths.length);
       setMenuOpen(false);
       return;
     }
-    const budget = freeNoMenu - 44; // reserve room for hamburger button + gap
+    if (totalAll <= avail(SEARCH_COMPACT_W, false)) {
+      setSearchMode("compact");
+      setVisibleCount(widths.length);
+      setMenuOpen(false);
+      return;
+    }
+    if (totalAll <= avail(SEARCH_ICON_W, false)) {
+      setSearchMode("icon");
+      setVisibleCount(widths.length);
+      setMenuOpen(false);
+      return;
+    }
+
+    setSearchMode("icon");
+    const budget = avail(SEARCH_ICON_W, true);
     let used = 0;
     let fit = 0;
     for (let i = 0; i < widths.length; i++) {
@@ -165,7 +192,7 @@ export function AppShell(props: { children?: JSX.Element }) {
       const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => recomputeNav()) : null;
       if (ro) {
         if (headerRowRef) ro.observe(headerRowRef);
-        if (rightStaticRef) ro.observe(rightStaticRef);
+        if (rightOtherRef) ro.observe(rightOtherRef);
       }
       if (document.fonts && typeof document.fonts.ready?.then === "function") {
         void document.fonts.ready.then(() => {
@@ -354,11 +381,11 @@ export function AppShell(props: { children?: JSX.Element }) {
             </div>
 
             <div class="flex shrink-0 items-center gap-2">
-              <div ref={rightStaticRef} class="flex shrink-0 items-center gap-2">
+              <Show when={searchMode() === "full"}>
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
-                  class="hidden lg:inline-flex h-8 w-52 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 text-xs text-[var(--ink-muted)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                  class="inline-flex h-8 w-52 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 text-xs text-[var(--ink-muted)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
                   aria-label="Open quick search"
                 >
                   <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -369,11 +396,13 @@ export function AppShell(props: { children?: JSX.Element }) {
                     Ctrl K
                   </kbd>
                 </button>
+              </Show>
 
+              <Show when={searchMode() === "compact"}>
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
-                  class="hidden md:inline-flex lg:hidden h-8 w-36 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 text-xs text-[var(--ink-muted)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                  class="inline-flex h-8 w-36 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 text-xs text-[var(--ink-muted)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
                   aria-label="Open quick search"
                 >
                   <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -384,11 +413,15 @@ export function AppShell(props: { children?: JSX.Element }) {
                     Ctrl K
                   </kbd>
                 </button>
+              </Show>
 
-                <Button variant="ghost" size="icon" class="md:hidden" onClick={() => setSearchOpen(true)} aria-label="Search">
+              <Show when={searchMode() === "icon"}>
+                <Button variant="ghost" size="icon" onClick={() => setSearchOpen(true)} aria-label="Search">
                   <SearchIcon />
                 </Button>
+              </Show>
 
+              <div ref={rightOtherRef} class="flex shrink-0 items-center gap-2">
                 <Show when={user()?.role === "admin"}>
                   <a
                     href="/federation"
