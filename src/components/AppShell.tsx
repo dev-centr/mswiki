@@ -1,7 +1,7 @@
 import * as Dialog from "@kobalte/core/dialog";
 import { useLocation, useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createContext, createSignal, For, onSettled, Show, useContext } from "solid-js";
+import { createContext, createEffect, createSignal, For, onSettled, Show, useContext } from "solid-js";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -10,6 +10,7 @@ import {
   CloseIcon,
   GlobeIcon,
   GraphIcon,
+  MenuIcon,
   MoonIcon,
   MsWikiMark,
   SearchIcon,
@@ -59,6 +60,61 @@ export function AppShell(props: { children?: JSX.Element }) {
   const [resetNewPass, setResetNewPass] = createSignal("");
   const [authMessage, setAuthMessage] = createSignal<{ kind: "ok" | "err"; text: string } | null>(null);
 
+  const navLinks = [
+    { href: "/", label: "Compendium", match: (p: string) => p === "/" || p.startsWith("/wiki/") },
+    { href: "/about", label: "How it works", match: (p: string) => p.startsWith("/about") },
+    { href: "/explore", label: "Graph Explorer", icon: GraphIcon, match: (p: string) => p.startsWith("/explore") },
+    { href: "/federation", label: "Federation", icon: GlobeIcon, match: (p: string) => p.startsWith("/federation") },
+    { href: "/pipeline", label: "Seed Pipeline", icon: TerminalIcon, match: (p: string) => p.startsWith("/pipeline") },
+  ];
+
+  const [visibleCount, setVisibleCount] = createSignal(navLinks.length);
+  const [menuOpen, setMenuOpen] = createSignal(false);
+
+  let headerRowRef: HTMLDivElement | undefined;
+  let brandRef: HTMLAnchorElement | undefined;
+  let rightStaticRef: HTMLDivElement | undefined;
+  let measureRef: HTMLDivElement | undefined;
+
+  const recomputeNav = () => {
+    if (typeof window === "undefined") return;
+    if (!headerRowRef || !brandRef || !rightStaticRef || !measureRef) return;
+    const kids = Array.from(measureRef.children) as HTMLElement[];
+    if (kids.length === 0) return;
+    const widths = kids.map((el) => el.offsetWidth);
+    const gap = 4; // gap-1
+    const totalAll = widths.reduce((sum, w, idx) => sum + w + (idx > 0 ? gap : 0), 0);
+    const rowStyle = window.getComputedStyle(headerRowRef);
+    const padX = (parseFloat(rowStyle.paddingLeft) || 0) + (parseFloat(rowStyle.paddingRight) || 0);
+    const innerWidth = headerRowRef.clientWidth - padX;
+    const freeNoMenu = innerWidth - brandRef.offsetWidth - rightStaticRef.offsetWidth - 36;
+    if (totalAll <= freeNoMenu) {
+      setVisibleCount(widths.length);
+      setMenuOpen(false);
+      return;
+    }
+    const budget = freeNoMenu - 44; // reserve room for hamburger button + gap
+    let used = 0;
+    let fit = 0;
+    for (let i = 0; i < widths.length; i++) {
+      const add = widths[i] + (i > 0 ? gap : 0);
+      if (used + add <= budget) {
+        used += add;
+        fit = i + 1;
+      } else {
+        break;
+      }
+    }
+    setVisibleCount(fit);
+  };
+
+  createEffect(
+    () => location.pathname,
+    () => {
+      setMenuOpen(false);
+    }
+  );
+
   const refreshAuth = async () => {
     try {
       const res = await fetch("/api/v1/auth/me");
@@ -99,12 +155,30 @@ export function AppShell(props: { children?: JSX.Element }) {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           setSearchOpen(true);
+        } else if (e.key === "Escape") {
+          setMenuOpen(false);
         }
       };
       window.addEventListener("keydown", onKey);
+      let disposed = false;
+      recomputeNav();
+      const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => recomputeNav()) : null;
+      if (ro) {
+        if (headerRowRef) ro.observe(headerRowRef);
+        if (rightStaticRef) ro.observe(rightStaticRef);
+      }
+      if (document.fonts && typeof document.fonts.ready?.then === "function") {
+        void document.fonts.ready.then(() => {
+          if (!disposed) recomputeNav();
+        });
+      }
       void refreshAuth();
       void loadRelatedWikis();
-      return () => window.removeEventListener("keydown", onKey);
+      return () => {
+        disposed = true;
+        window.removeEventListener("keydown", onKey);
+        ro?.disconnect();
+      };
     }
   });
 
@@ -222,21 +296,16 @@ export function AppShell(props: { children?: JSX.Element }) {
     await refreshAuth();
   };
 
-  const navLinks = [
-    { href: "/", label: "Compendium", match: (p: string) => p === "/" || p.startsWith("/wiki/") },
-    { href: "/about", label: "How it works", match: (p: string) => p.startsWith("/about") },
-    { href: "/explore", label: "Graph Explorer", icon: GraphIcon, match: (p: string) => p.startsWith("/explore") },
-    { href: "/federation", label: "Federation", icon: GlobeIcon, match: (p: string) => p.startsWith("/federation") },
-    { href: "/pipeline", label: "Seed Pipeline", icon: TerminalIcon, match: (p: string) => p.startsWith("/pipeline") },
-  ];
+  const hiddenLinks = () => navLinks.slice(visibleCount());
+  const hasActiveHidden = () => hiddenLinks().some((item) => item.match(location.pathname));
 
   return (
     <AuthContext value={{ user, hasUsers, refreshAuth, openAuthModal }}>
       <div class="flex min-h-screen flex-col bg-[var(--surface-primary)] text-[var(--ink-primary)]">
         <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/92 backdrop-blur-md">
-          <div class="mswiki-container flex h-14 items-center justify-between gap-3">
-            <div class="flex items-center gap-5 min-w-0">
-              <a href="/" class="flex items-center gap-2.5 shrink-0 no-underline text-[var(--ink-primary)]">
+          <div ref={headerRowRef} class="mswiki-container relative flex h-14 items-center justify-between gap-3">
+            <div class="flex min-w-0 flex-1 items-center gap-4">
+              <a ref={brandRef} href="/" class="flex items-center gap-2.5 shrink-0 no-underline text-[var(--ink-primary)]">
                 <MsWikiMark class="h-7 w-7" gradId="mswiki-hdr-bg" />
                 <div class="flex flex-col leading-none">
                   <span class="font-semibold tracking-tight text-sm" style={{ "font-family": "var(--font-display)" }}>
@@ -246,20 +315,20 @@ export function AppShell(props: { children?: JSX.Element }) {
                 </div>
               </a>
 
-              <nav class="hidden md:flex items-center gap-1" aria-label="Primary navigation">
-                <For each={navLinks}>
+              <nav class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden" aria-label="Primary navigation">
+                <For each={navLinks.slice(0, visibleCount())}>
                   {(item) => {
                     const active = () => item.match(location.pathname);
                     return (
                       <a
                         href={item.href}
-                        class={`inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-1.5 text-sm font-medium no-underline transition-colors ${
+                        class={`inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-1.5 text-sm font-medium no-underline transition-colors ${
                           active()
                             ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                             : "text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
                         }`}
                       >
-                        <Show when={item.icon}>{(Icon) => { const C = Icon(); return <C class="h-3.5 w-3.5" />; }}</Show>
+                        <Show when={item.icon}>{(Icon) => { const C = Icon(); return <C class="h-3.5 w-3.5 shrink-0" />; }}</Show>
                         {item.label}
                       </a>
                     );
@@ -268,84 +337,156 @@ export function AppShell(props: { children?: JSX.Element }) {
               </nav>
             </div>
 
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                class="hidden sm:inline-flex h-8 w-52 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 text-xs text-[var(--ink-muted)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
-                aria-label="Open quick search"
-              >
-                <span class="inline-flex items-center gap-1.5">
-                  <SearchIcon class="h-3.5 w-3.5" />
-                  Search ecosystem…
-                </span>
-                <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-1 py-0.5 text-[0.65rem]">
-                  Ctrl K
-                </kbd>
-              </button>
-
-              <Button variant="ghost" size="icon" class="sm:hidden" onClick={() => setSearchOpen(true)} aria-label="Search">
-                <SearchIcon />
-              </Button>
-
-              <Show when={user()?.role === "admin"}>
-                <a
-                  href="/federation"
-                  class="relative inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
-                  title="Admin notification inbox"
-                >
-                  <BellIcon />
-                  <Show when={unreadCount() > 0}>
-                    <span class="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-advisory)] px-1 text-[0.62rem] font-bold text-white">
-                      {unreadCount()}
-                    </span>
-                  </Show>
-                </a>
-              </Show>
-
-              <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle color theme" title="Toggle light/dark mode">
-                <Show when={dark()} fallback={<MoonIcon />}>
-                  <SunIcon />
-                </Show>
-              </Button>
-
-              <Show
-                when={user()}
-                fallback={
-                  <Button variant="secondary" size="sm" onClick={() => openAuthModal(hasUsers() ? "login" : "register")}>
-                    Sign in
-                  </Button>
-                }
-              >
-                {(u) => (
-                  <div class="flex items-center gap-1.5">
-                    <Badge variant={u().role === "admin" ? "verified" : "outline"} class="hidden sm:inline-flex">
-                      {u().username}
-                    </Badge>
-                    <Button variant="ghost" size="sm" onClick={logout}>
-                      Sign out
-                    </Button>
-                  </div>
+            {/* Off-flow width measurement mirror so every nav item stays measurable when truncated */}
+            <div
+              ref={measureRef}
+              aria-hidden="true"
+              class="pointer-events-none invisible absolute top-0 left-0 -z-10 flex h-0 items-center gap-1 overflow-hidden whitespace-nowrap"
+            >
+              <For each={navLinks}>
+                {(item) => (
+                  <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-1.5 text-sm font-medium">
+                    <Show when={item.icon}>{(Icon) => { const C = Icon(); return <C class="h-3.5 w-3.5 shrink-0" />; }}</Show>
+                    {item.label}
+                  </span>
                 )}
+              </For>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-2">
+              <div ref={rightStaticRef} class="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  class="hidden lg:inline-flex h-8 w-52 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 text-xs text-[var(--ink-muted)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                  aria-label="Open quick search"
+                >
+                  <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <SearchIcon class="h-3.5 w-3.5" />
+                    Search ecosystem…
+                  </span>
+                  <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-1 py-0.5 text-[0.65rem]">
+                    Ctrl K
+                  </kbd>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  class="hidden md:inline-flex lg:hidden h-8 w-36 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 text-xs text-[var(--ink-muted)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                  aria-label="Open quick search"
+                >
+                  <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <SearchIcon class="h-3.5 w-3.5" />
+                    Search…
+                  </span>
+                  <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-1 py-0.5 text-[0.65rem]">
+                    Ctrl K
+                  </kbd>
+                </button>
+
+                <Button variant="ghost" size="icon" class="md:hidden" onClick={() => setSearchOpen(true)} aria-label="Search">
+                  <SearchIcon />
+                </Button>
+
+                <Show when={user()?.role === "admin"}>
+                  <a
+                    href="/federation"
+                    class="relative inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+                    title="Admin notification inbox"
+                  >
+                    <BellIcon />
+                    <Show when={unreadCount() > 0}>
+                      <span class="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-advisory)] px-1 text-[0.62rem] font-bold text-white">
+                        {unreadCount()}
+                      </span>
+                    </Show>
+                  </a>
+                </Show>
+
+                <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle color theme" title="Toggle light/dark mode">
+                  <Show when={dark()} fallback={<MoonIcon />}>
+                    <SunIcon />
+                  </Show>
+                </Button>
+
+                <Show
+                  when={user()}
+                  fallback={
+                    <Button variant="secondary" size="sm" onClick={() => openAuthModal(hasUsers() ? "login" : "register")}>
+                      Sign in
+                    </Button>
+                  }
+                >
+                  {(u) => (
+                    <div class="flex items-center gap-1.5">
+                      <Badge variant={u().role === "admin" ? "verified" : "outline"} class="hidden sm:inline-flex">
+                        {u().username}
+                      </Badge>
+                      <Button variant="ghost" size="sm" onClick={logout}>
+                        Sign out
+                      </Button>
+                    </div>
+                  )}
+                </Show>
+              </div>
+
+              <Show when={hiddenLinks().length > 0}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="relative"
+                  onClick={() => setMenuOpen((o) => !o)}
+                  aria-label={menuOpen() ? "Close navigation menu" : "Open navigation menu"}
+                  aria-expanded={menuOpen() ? "true" : "false"}
+                  aria-controls="mswiki-overflow-nav"
+                >
+                  <Show when={menuOpen()} fallback={<MenuIcon />}>
+                    <CloseIcon />
+                  </Show>
+                  <Show when={hasActiveHidden() && !menuOpen()}>
+                    <span
+                      aria-hidden="true"
+                      class="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"
+                    />
+                  </Show>
+                </Button>
               </Show>
             </div>
-          </div>
 
-          <div class="flex md:hidden items-center gap-1 overflow-x-auto border-t border-[var(--border-subtle)] px-3 py-1.5 mswiki-scroll-clean">
-            <For each={navLinks}>
-              {(item) => (
-                <a
-                  href={item.href}
-                  class={`shrink-0 rounded-[var(--radius-control)] px-2.5 py-1 text-xs font-medium no-underline ${
-                    item.match(location.pathname)
-                      ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                      : "text-[var(--ink-secondary)]"
-                  }`}
-                >
-                  {item.label}
-                </a>
-              )}
-            </For>
+            <Show when={menuOpen() && hiddenLinks().length > 0}>
+              <div class="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+              <div
+                id="mswiki-overflow-nav"
+                role="menu"
+                aria-label="More navigation links"
+                class="absolute right-4 sm:right-6 top-[3.75rem] z-50 w-60 rounded-[var(--radius-card)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-2 shadow-[var(--shadow-dialog)]"
+              >
+                <div class="eyebrow px-3 py-1.5">{visibleCount() > 0 ? "More" : "Navigation"}</div>
+                <div class="flex flex-col gap-0.5">
+                  <For each={hiddenLinks()}>
+                    {(item) => {
+                      const active = () => item.match(location.pathname);
+                      return (
+                        <a
+                          href={item.href}
+                          role="menuitem"
+                          onClick={() => setMenuOpen(false)}
+                          class={`flex items-center gap-2.5 rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium no-underline transition-colors ${
+                            active()
+                              ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                              : "text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
+                          }`}
+                        >
+                          <Show when={item.icon}>{(Icon) => { const C = Icon(); return <C class="h-4 w-4 shrink-0" />; }}</Show>
+                          {item.label}
+                        </a>
+                      );
+                    }}
+                  </For>
+                </div>
+              </div>
+            </Show>
           </div>
         </header>
 

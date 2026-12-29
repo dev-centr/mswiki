@@ -138,6 +138,14 @@ export const CloseIcon = (p: { class?: string }) => (
   </IconBase>
 );
 
+export const MenuIcon = (p: { class?: string }) => (
+  <IconBase class={p.class}>
+    <path d="M4 7h16" />
+    <path d="M4 12h16" />
+    <path d="M4 17h16" />
+  </IconBase>
+);
+
 export const EditIcon = (p: { class?: string }) => (
   <IconBase class={p.class}>
     <path d="M12 20h9" />
