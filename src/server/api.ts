@@ -101,7 +101,7 @@ export async function handleApiRequest(
 
   if (path === "/sitemap.xml") {
     const pages = db.prepare("SELECT slug, updated_at FROM pages WHERE is_deleted = 0").all() as any[];
-    const staticUrls = ["/", "/explore", "/federation", "/pipeline"]
+    const staticUrls = ["/", "/about", "/explore", "/federation", "/pipeline"]
       .map((p) => `  <url><loc>${pubUrl}${p}</loc></url>`)
       .join("\n");
     const pageUrls = pages

@@ -37,3 +37,39 @@ export function Skeleton(props: JSX.HTMLAttributes<HTMLDivElement> & { class?: s
     />
   );
 }
+
+export interface QuadBeamCardProps {
+  class?: string;
+  innerClass?: string;
+  durationSec?: number;
+  children?: JSX.Element;
+}
+
+/**
+ * Thin (~1.5px) animated 4-color ecosystem border beam card.
+ * Keeps padding strictly locked to the outer frame so `innerClass` handles inner spacing.
+ */
+export function QuadBeamCard(props: QuadBeamCardProps) {
+  return (
+    <div
+      class={cn(
+        "relative overflow-hidden rounded-[var(--radius-panel)] p-[1.5px] bg-[var(--border-subtle)] shadow-[var(--shadow-card)]",
+        props.class
+      )}
+    >
+      <div
+        aria-hidden="true"
+        class="mswiki-quad-beam-rotator pointer-events-none absolute top-1/2 left-1/2 aspect-square w-[190%] opacity-90"
+        style={{ "--mswiki-beam-duration": `${props.durationSec ?? 9}s` }}
+      />
+      <div
+        class={cn(
+          "relative z-10 h-full w-full rounded-[calc(var(--radius-panel)-1.5px)] bg-[var(--surface-elevated)] p-6",
+          props.innerClass
+        )}
+      >
+        {props.children}
+      </div>
+    </div>
+  );
+}

@@ -14,6 +14,9 @@
 
 !.github/
 !.github/**
+!assets/
+!assets/icons/
+!assets/icons/*.svg
 !docs/
 !docs/**
 !public/

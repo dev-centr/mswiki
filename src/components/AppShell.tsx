@@ -224,6 +224,7 @@ export function AppShell(props: { children?: JSX.Element }) {
 
   const navLinks = [
     { href: "/", label: "Compendium", match: (p: string) => p === "/" || p.startsWith("/wiki/") },
+    { href: "/about", label: "How it works", match: (p: string) => p.startsWith("/about") },
     { href: "/explore", label: "Graph Explorer", icon: GraphIcon, match: (p: string) => p.startsWith("/explore") },
     { href: "/federation", label: "Federation", icon: GlobeIcon, match: (p: string) => p.startsWith("/federation") },
     { href: "/pipeline", label: "Seed Pipeline", icon: TerminalIcon, match: (p: string) => p.startsWith("/pipeline") },
@@ -236,7 +237,7 @@ export function AppShell(props: { children?: JSX.Element }) {
           <div class="mswiki-container flex h-14 items-center justify-between gap-3">
             <div class="flex items-center gap-5 min-w-0">
               <a href="/" class="flex items-center gap-2.5 shrink-0 no-underline text-[var(--ink-primary)]">
-                <MsWikiMark class="h-7 w-7" />
+                <MsWikiMark class="h-7 w-7" gradId="mswiki-hdr-bg" />
                 <div class="flex flex-col leading-none">
                   <span class="font-semibold tracking-tight text-sm" style={{ "font-family": "var(--font-display)" }}>
                     MSWiki
@@ -354,7 +355,7 @@ export function AppShell(props: { children?: JSX.Element }) {
           <div class="mswiki-container flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
             <div class="max-w-lg space-y-2">
               <div class="flex items-center gap-2">
-                <MsWikiMark class="h-5 w-5" />
+                <MsWikiMark class="h-5 w-5" gradId="mswiki-ftr-bg" />
                 <span class="text-sm font-semibold">MSWiki</span>
                 <Badge variant="outline">Unofficial</Badge>
               </div>
@@ -364,6 +365,9 @@ export function AppShell(props: { children?: JSX.Element }) {
                 respective owner.
               </p>
               <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                <a href="/about" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
+                  How it works
+                </a>
                 <a href="/.well-known/wiki-federation.json" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
                   Federation v1.1 JSON
                 </a>

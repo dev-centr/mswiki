@@ -32,6 +32,84 @@
     background-image: var(--surface-ambient-wash);
   }
 
+  /* Conjoined hero search button: darker Windows-blue with left conic (arc-length) + right radial blended gradients */
+  .mswiki-hero-search-btn {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--hero-search-base);
+    color: #ffffff;
+    transition: background-color 150ms var(--ease-standard);
+  }
+
+  .mswiki-hero-search-btn::before,
+  .mswiki-hero-search-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-standard);
+  }
+
+  /* Left: angled / arc-length graduation (conic gradient), feathered horizontally into the right half */
+  .mswiki-hero-search-btn::before {
+    background: conic-gradient(
+      from 195deg at 14% 58%,
+      transparent 0deg,
+      rgba(40, 152, 240, 0.52) 70deg,
+      rgba(112, 198, 255, 0.36) 130deg,
+      rgba(0, 42, 84, 0.42) 215deg,
+      transparent 295deg
+    );
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 45%, transparent 88%);
+    mask-image: linear-gradient(to right, #000 0%, #000 45%, transparent 88%);
+    opacity: 0.92;
+  }
+
+  /* Right: radial graduation emerging outward from its center */
+  .mswiki-hero-search-btn::after {
+    background: radial-gradient(
+      ellipse 78% 135% at 84% 50%,
+      rgba(96, 195, 255, 0.48) 0%,
+      rgba(0, 120, 212, 0.26) 44%,
+      transparent 76%
+    );
+    opacity: 0.9;
+  }
+
+  .mswiki-hero-search-btn:hover {
+    background-color: var(--hero-search-base-hover);
+  }
+
+  .mswiki-hero-search-btn:hover::before,
+  .mswiki-hero-search-btn:hover::after {
+    opacity: 1;
+  }
+
+  .mswiki-hero-search-btn:focus-visible {
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+  }
+
+  /* Thin 4-color ecosystem border beam for QuadBeamCard */
+  .mswiki-quad-beam-rotator {
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      transparent 175deg,
+      var(--ms-red) 225deg,
+      var(--ms-green) 270deg,
+      var(--ms-blue) 315deg,
+      var(--ms-yellow) 348deg,
+      transparent 360deg
+    );
+    animation: cult-spin-conic var(--mswiki-beam-duration, 9s) linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mswiki-quad-beam-rotator {
+      animation: none;
+    }
+  }
+
   .mswiki-container {
     width: 100%;
     max-width: 84rem;

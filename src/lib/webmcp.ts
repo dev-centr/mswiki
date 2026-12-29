@@ -31,6 +31,7 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
         site: "MSWiki (Unofficial Microsoft Ecosystem Wiki)",
         routes: [
           { path: "/", label: "Compendium Home" },
+          { path: "/about", label: "How MSWiki Works (Architecture & Details)" },
           { path: "/explore", label: "Graph & Slice Explorer" },
           { path: "/federation", label: "Wiki Federation & Admin Inbox" },
           { path: "/pipeline", label: "Deterministic Seeding & Helium Batch Pipeline" },

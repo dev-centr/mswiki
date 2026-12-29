@@ -1,29 +1,33 @@
 # MSWiki Design System
 
 - **Complexity tier:** `system` (multi-surface token matrix spanning the SolidJS 2.0 wiki app, federated `antora-wiki` peers, and future desktop/CLI companions)
-- **Visual direction:** *Fluent Technical Compendium* — crisp Mica-inspired neutral surfaces, cobalt primary signal, verified provenance teal, and warm amber advisories for undocumented internals. Unofficial community branding; never uses Microsoft's four-pane logo or trademarks as an emblem.
+- **Visual direction:** *Fluent Technical Compendium* — Microsoft web-services neutral grays for canvases, chrome, and borders, paired with a darker Windows-esque blue accent, green verification badges, and warm amber advisories for undocumented internals. Unofficial community branding; uses a connected 4-node knowledge-graph mark (never Microsoft's 4-pane window logo).
 - **Synced artifacts:** `src/styles/design-system.css` · `DESIGN.md` · `public/.well-known/design-system.kdl`
 
 ## Color Tokens (Light & Dark)
 
 | Role | CSS Variable | Light | Dark | Allowed Use | Disallowed Use |
 | --- | --- | --- | --- | --- | --- |
-| Primary canvas | `--surface-primary` | `#f7f9fc` | `#0d1117` | Page background, outer rails | Elevated cards |
-| Muted surface | `--surface-muted` | `#eef2f7` | `#151b23` | Code blocks, table headers, tabs track | Primary body text |
-| Elevated surface | `--surface-elevated` | `#ffffff` | `#1c2430` | Cards, dialogs, article surface | Nested flat noise |
-| Subtle surface | `--surface-subtle` | `#e5ebf3` | `#232d3b` | Hover pills, keycaps, dividers | Large hero canvas |
-| Primary ink | `--ink-primary` | `#101828` | `#f0f4f8` | Headings, body copy, values | Decorative borders |
-| Secondary ink | `--ink-secondary` | `#475467` | `#b4c0cf` | Summaries, captions, nav links | Error text |
-| Muted ink | `--ink-muted` | `#667085` | `#8b98a9` | Timestamps, metadata labels | Critical warnings |
-| Primary accent (Cobalt) | `--accent-primary` | `#0067b8` | `#4cc2ff` | Primary CTAs, focus rings, active slice, internal links | Decorative body blocks |
-| Provenance accent (Teal) | `--accent-verified` | `#0f766e` | `#2dd4bf` | Verified build claims, MS employee/expert badges, active federation peers, `[[peer:...]]` links | Generic marketing buttons |
+| Primary canvas | `--surface-primary` | `#f5f5f5` | `#141414` | Page background, outer rails | Elevated cards |
+| Muted surface | `--surface-muted` | `#ebebeb` | `#1f1f1f` | Code blocks, table headers, tabs track | Primary body text |
+| Elevated surface | `--surface-elevated` | `#ffffff` | `#242424` | Cards, dialogs, article surface | Nested flat noise |
+| Subtle surface | `--surface-subtle` | `#e0e0e0` | `#333333` | Hover pills, keycaps, dividers | Large hero canvas |
+| Primary ink | `--ink-primary` | `#242424` | `#f5f5f5` | Headings, body copy, values | Decorative borders |
+| Secondary ink | `--ink-secondary` | `#4d4d4d` | `#c7c7c7` | Summaries, captions, nav links | Error text |
+| Muted ink | `--ink-muted` | `#6b6b6b` | `#999999` | Timestamps, metadata labels | Critical warnings |
+| Primary accent (Windows Blue) | `--accent-primary` | `#005a9e` | `#479ef5` | Focus rings, active slice, internal links | Decorative body blocks |
+| Primary fill | `--accent-primary-fill` | `#005a9e` | `#005a9e` | Primary CTA buttons | Body text |
+| Provenance accent (Green) | `--accent-verified` | `#0e700e` | `#54b054` | Verified build claims, MS employee/expert badges, active federation peers, `[[peer:...]]` links | Generic marketing buttons |
 | Advisory accent (Amber) | `--accent-advisory` | `#b45309` | `#fbbf24` | Undocumented systems, ViVe flags, pending federation handshakes, redlinks | Primary nav chrome |
-| Danger accent (Crimson) | `--accent-danger` | `#b91c1c` | `#f87171` | Destructive actions, revoked peers, disputed claims | Non-error badges |
+| Danger accent (Crimson) | `--accent-danger` | `#c42b1c` | `#f87171` | Destructive actions, revoked peers, disputed claims | Non-error badges |
+| Hero search button base | `--hero-search-base` | `#004b87` | `#004578` | Conjoined hero search button with dual transparent gradients | Unrelated chrome |
+| 4-color ecosystem spectrum | `--ms-red`, `--ms-green`, `--ms-blue`, `--ms-yellow` | `#f25022`, `#7fba00`, `#00a4ef`, `#ffb900` | `#f25022`, `#7fba00`, `#00a4ef`, `#ffb900` | Thin `QuadBeamCard` border highlight & brand graph mark | Large surface fills |
 
 ## Surface & Gradient Budget
 
-- **Hero wash (`--surface-ambient-wash`):** One subtle low-opacity cobalt + teal radial tint permitted strictly on the homepage hero band.
-- **No generic purple/pink gradients or glassmorphism cards.** Structural clarity relies on crisp `1px` borders (`--border-subtle`) and subtle tactile bevels from `@hci-nerdz/cult-ui-solid` (`TextureCard`, `ShiftCard`, `HaloSegmented`).
+- **Hero wash (`--surface-ambient-wash`):** One subtle low-opacity Windows-blue + neutral gray radial tint permitted strictly on the homepage hero band.
+- **Hero search button:** Conjoined darker Windows-blue button layering a left arc-length (`conic-gradient`) glow and a right center-out (`radial-gradient`) glow with transparent backdrops.
+- **Federation border beam (`QuadBeamCard`):** Strictly `1.5px` outer edge rotating the 4-color spectrum; never override outer padding.
 
 ## Typography (Self-Hosted via Fontsource)
 
@@ -39,6 +43,6 @@
 
 ## Band Cadence & Anti-Patterns
 
-- Use asymmetric ledger/workbench layouts (3-column article workbench, featured wide deep-dive + stacked provenance feed) rather than uniform 3×3 card grids.
+- Keep the homepage gisty and scannable; house deeper architecture explanations on `/about`.
 - Never place raw Tailwind palette classes (`bg-slate-800`, `text-blue-500`) or arbitrary hex colors inside component markup; use semantic CSS tokens and HSL bridge variables.
 - Always honor `prefers-reduced-motion: reduce`.

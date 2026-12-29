@@ -2,6 +2,7 @@
  * MSWiki Design System — Complexity Tier: `system`
  * Visual Direction: Fluent Technical Compendium (unofficial, community-owned)
  *
+ * Neutral Microsoft web-services gray palette paired with darker Windows-esque blue.
  * Synced with:
  *   - DESIGN.md
  *   - public/.well-known/design-system.kdl
@@ -16,69 +17,81 @@
   --font-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* --- Surface matrix (Light) --- */
-  --surface-primary: #f7f9fc;
-  --surface-muted: #eef2f7;
+  /* --- Surface matrix (Light — neutral Fluent 2 Web grays) --- */
+  --surface-primary: #f5f5f5;
+  --surface-muted: #ebebeb;
   --surface-elevated: #ffffff;
-  --surface-subtle: #e5ebf3;
-  --surface-ambient-wash: radial-gradient(65% 85% at 12% 0%, rgba(0, 103, 184, 0.08), transparent 62%),
-    radial-gradient(50% 65% at 88% 12%, rgba(15, 118, 110, 0.07), transparent 60%);
+  --surface-subtle: #e0e0e0;
+  --surface-ambient-wash: radial-gradient(60% 85% at 12% 0%, rgba(0, 90, 158, 0.065), transparent 62%),
+    radial-gradient(45% 60% at 88% 12%, rgba(110, 110, 110, 0.05), transparent 60%);
 
   /* --- Inks (WCAG AA+ on all light surfaces) --- */
-  --ink-primary: #101828;
-  --ink-secondary: #475467;
-  --ink-muted: #667085;
+  --ink-primary: #242424;
+  --ink-secondary: #4d4d4d;
+  --ink-muted: #6b6b6b;
 
   /* --- Structural borders --- */
-  --border-subtle: #d8e0ea;
-  --border-strong: #b6c3d4;
+  --border-subtle: #e0e0e0;
+  --border-strong: #c7c7c7;
 
-  /* --- Semantic Accents (Light) --- */
-  --accent-primary: #0067b8;
-  --accent-primary-hover: #005499;
+  /* --- Semantic Accents (Light — darker Windows-esque blue) --- */
+  --accent-primary: #005a9e;
+  --accent-primary-hover: #004578;
+  --accent-primary-fill: #005a9e;
+  --accent-primary-fill-hover: #004578;
   --accent-on-primary: #ffffff;
-  --accent-primary-soft: rgba(0, 103, 184, 0.1);
+  --accent-primary-soft: rgba(0, 90, 158, 0.09);
 
-  --accent-verified: #0f766e;
-  --accent-verified-soft: rgba(15, 118, 110, 0.1);
+  --accent-verified: #0e700e;
+  --accent-verified-soft: rgba(14, 112, 14, 0.1);
 
   --accent-advisory: #b45309;
-  --accent-advisory-soft: rgba(180, 83, 9, 0.11);
+  --accent-advisory-soft: rgba(180, 83, 9, 0.1);
 
-  --accent-danger: #b91c1c;
-  --accent-danger-soft: rgba(185, 28, 28, 0.1);
+  --accent-danger: #c42b1c;
+  --accent-danger-soft: rgba(196, 43, 28, 0.1);
+
+  /* --- 4-color ecosystem spectrum (for QuadBeamCard & subtle accents) --- */
+  --ms-red: #f25022;
+  --ms-green: #7fba00;
+  --ms-blue: #00a4ef;
+  --ms-yellow: #ffb900;
+
+  /* --- Hero search button Windows-blue base --- */
+  --hero-search-base: #004b87;
+  --hero-search-base-hover: #003e70;
 
   /* --- Radii, Motion & Elevation --- */
   --radius-panel: 1.125rem;
   --radius-card: 0.875rem;
   --radius-control: 0.5rem;
   --radius-pill: 9999px;
-  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px -12px rgba(16, 24, 40, 0.12);
-  --shadow-dialog: 0 24px 64px -16px rgba(16, 24, 40, 0.24);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px -12px rgba(0, 0, 0, 0.1);
+  --shadow-dialog: 0 24px 64px -16px rgba(0, 0, 0, 0.24);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* --- HSL Bridge for @hci-nerdz/cult-ui-solid & solid-ui --- */
-  --background: 216 45% 98%;
-  --foreground: 221 43% 11%;
+  --background: 0 0% 96%;
+  --foreground: 0 0% 14%;
   --card: 0 0% 100%;
-  --card-foreground: 221 43% 11%;
+  --card-foreground: 0 0% 14%;
   --popover: 0 0% 100%;
-  --popover-foreground: 221 43% 11%;
-  --primary: 206 100% 36%;
+  --popover-foreground: 0 0% 14%;
+  --primary: 206 100% 31%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 213 33% 95%;
-  --secondary-foreground: 221 43% 11%;
-  --muted: 213 33% 95%;
-  --muted-foreground: 215 19% 35%;
-  --accent: 214 33% 93%;
-  --accent-foreground: 221 43% 11%;
-  --accent-signal: 206 100% 36%;
+  --secondary: 0 0% 92%;
+  --secondary-foreground: 0 0% 14%;
+  --muted: 0 0% 92%;
+  --muted-foreground: 0 0% 38%;
+  --accent: 0 0% 88%;
+  --accent-foreground: 0 0% 14%;
+  --accent-signal: 206 100% 31%;
   --accent-warm: 32 95% 37%;
-  --destructive: 0 74% 42%;
+  --destructive: 5 75% 44%;
   --destructive-foreground: 0 0% 100%;
-  --border: 213 28% 88%;
-  --input: 214 27% 82%;
-  --ring: 206 100% 36%;
+  --border: 0 0% 88%;
+  --input: 0 0% 78%;
+  --ring: 206 100% 31%;
 
   /* --- Themed SVG diagram bindings --- */
   --themed-svg-mswiki-canvas: transparent;
@@ -94,31 +107,33 @@
 .dark {
   color-scheme: dark;
 
-  /* --- Surface matrix (Dark) --- */
-  --surface-primary: #0d1117;
-  --surface-muted: #151b23;
-  --surface-elevated: #1c2430;
-  --surface-subtle: #232d3b;
-  --surface-ambient-wash: radial-gradient(65% 85% at 12% 0%, rgba(76, 194, 255, 0.12), transparent 62%),
-    radial-gradient(50% 65% at 88% 12%, rgba(45, 212, 191, 0.09), transparent 60%);
+  /* --- Surface matrix (Dark — neutral Fluent 2 Web grays) --- */
+  --surface-primary: #141414;
+  --surface-muted: #1f1f1f;
+  --surface-elevated: #242424;
+  --surface-subtle: #333333;
+  --surface-ambient-wash: radial-gradient(60% 85% at 12% 0%, rgba(0, 90, 158, 0.18), transparent 64%),
+    radial-gradient(45% 60% at 88% 12%, rgba(255, 255, 255, 0.03), transparent 60%);
 
   /* --- Inks (WCAG AA+ on all dark surfaces) --- */
-  --ink-primary: #f0f4f8;
-  --ink-secondary: #b4c0cf;
-  --ink-muted: #8b98a9;
+  --ink-primary: #f5f5f5;
+  --ink-secondary: #c7c7c7;
+  --ink-muted: #999999;
 
   /* --- Structural borders --- */
-  --border-subtle: #293444;
-  --border-strong: #3c4c63;
+  --border-subtle: #333333;
+  --border-strong: #4d4d4d;
 
-  /* --- Semantic Accents (Dark) --- */
-  --accent-primary: #4cc2ff;
-  --accent-primary-hover: #70d0ff;
-  --accent-on-primary: #081926;
-  --accent-primary-soft: rgba(76, 194, 255, 0.14);
+  /* --- Semantic Accents (Dark — readable Windows-blue links + dark Windows-blue fills) --- */
+  --accent-primary: #479ef5;
+  --accent-primary-hover: #62abf5;
+  --accent-primary-fill: #005a9e;
+  --accent-primary-fill-hover: #006cbe;
+  --accent-on-primary: #ffffff;
+  --accent-primary-soft: rgba(71, 158, 245, 0.14);
 
-  --accent-verified: #2dd4bf;
-  --accent-verified-soft: rgba(45, 212, 191, 0.14);
+  --accent-verified: #54b054;
+  --accent-verified-soft: rgba(84, 176, 84, 0.14);
 
   --accent-advisory: #fbbf24;
   --accent-advisory-soft: rgba(251, 191, 36, 0.14);
@@ -126,31 +141,35 @@
   --accent-danger: #f87171;
   --accent-danger-soft: rgba(248, 113, 113, 0.14);
 
+  /* --- Hero search button Windows-blue base --- */
+  --hero-search-base: #004578;
+  --hero-search-base-hover: #005494;
+
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -14px rgba(0, 0, 0, 0.55);
   --shadow-dialog: 0 24px 72px -16px rgba(0, 0, 0, 0.72);
 
   /* --- HSL Bridge for @hci-nerdz/cult-ui-solid & solid-ui --- */
-  --background: 216 28% 7%;
-  --foreground: 210 33% 96%;
-  --card: 216 26% 15%;
-  --card-foreground: 210 33% 96%;
-  --popover: 216 26% 15%;
-  --popover-foreground: 210 33% 96%;
-  --primary: 200 100% 65%;
-  --primary-foreground: 206 66% 9%;
-  --secondary: 214 25% 11%;
-  --secondary-foreground: 210 33% 96%;
-  --muted: 214 25% 11%;
-  --muted-foreground: 213 21% 76%;
-  --accent: 215 26% 19%;
-  --accent-foreground: 210 33% 96%;
-  --accent-signal: 200 100% 65%;
+  --background: 0 0% 8%;
+  --foreground: 0 0% 96%;
+  --card: 0 0% 14%;
+  --card-foreground: 0 0% 96%;
+  --popover: 0 0% 14%;
+  --popover-foreground: 0 0% 96%;
+  --primary: 206 100% 31%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 12%;
+  --secondary-foreground: 0 0% 96%;
+  --muted: 0 0% 12%;
+  --muted-foreground: 0 0% 70%;
+  --accent: 0 0% 20%;
+  --accent-foreground: 0 0% 96%;
+  --accent-signal: 210 90% 62%;
   --accent-warm: 43 96% 56%;
   --destructive: 0 91% 71%;
-  --destructive-foreground: 216 28% 7%;
-  --border: 216 25% 21%;
-  --input: 215 24% 31%;
-  --ring: 200 100% 65%;
+  --destructive-foreground: 0 0% 8%;
+  --border: 0 0% 20%;
+  --input: 0 0% 30%;
+  --ring: 210 90% 62%;
 }
 
 html {

@@ -3,8 +3,6 @@ import { useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { loadOverviewServer } from "~/server/loaders";
 import {
-  BorderBeamCard,
-  CodeBlock,
   DirectionAwareTabs,
   HaloBadge,
   NeumorphEyebrow,
@@ -16,7 +14,7 @@ import {
 } from "@hci-nerdz/cult-ui-solid";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Card, Skeleton } from "~/components/ui/card";
+import { Card, QuadBeamCard, Skeleton } from "~/components/ui/card";
 import {
   ArrowRightIcon,
   FocusIcon,
@@ -125,7 +123,7 @@ export default function Home() {
               <div class="flex items-center gap-2 text-xs font-mono text-[var(--ink-muted)]">
                 <span>{d().totalNodesInSlice} visible</span>
                 <span>&middot;</span>
-                <span>{d().hiddenContextualEdgeCount} contextual edges hidden</span>
+                <span>{d().hiddenContextualEdgeCount} hidden</span>
               </div>
             </div>
             <TreeList nodes={d().roots} />
@@ -140,7 +138,7 @@ export default function Home() {
       <Title>MSWiki — Unofficial Microsoft Ecosystem Knowledge Graph</Title>
       <Meta
         name="description"
-        content="An ArchWiki-rigor, graph-backed unofficial wiki covering Windows OS internals, Registry schemas, ADMX, ViVe flags, Entra ID, Intune, Android Phone Link, and reverse-engineering sources."
+        content="An unofficial, graph-backed wiki covering Windows OS internals, Registry schemas, ADMX, ViVe flags, Entra ID, Intune, Phone Link, and reverse-engineering sources."
       />
       <Script type="application/ld+json">
         {JSON.stringify({
@@ -152,42 +150,55 @@ export default function Home() {
       </Script>
 
       {/* Hero Band */}
-      <section class="mswiki-hero-wash border-b border-[var(--border-subtle)] py-14 sm:py-20">
+      <section class="mswiki-hero-wash border-b border-[var(--border-subtle)] py-12 sm:py-16">
         <div class="mswiki-container">
           <div class="grid gap-10 lg:grid-cols-12 lg:items-end">
             <div class="lg:col-span-8 space-y-5">
               <div class="flex flex-wrap items-center gap-2.5">
-                <NeumorphEyebrow intent="secondary">UNOFFICIAL MICROSOFT ECOSYSTEM COMPENDIUM</NeumorphEyebrow>
-                <HaloBadge>SolidJS 2.0 Graph Wiki</HaloBadge>
+                <NeumorphEyebrow intent="secondary">UNOFFICIAL</NeumorphEyebrow>
+                <HaloBadge>Graph-powered wiki</HaloBadge>
               </div>
               <h1 class="text-3xl font-bold tracking-tight sm:text-5xl text-[var(--ink-primary)] leading-[1.08]">
-                Every Windows subsystem, cloud policy, and undocumented hook — one graph, many slices.
+                The Microsoft ecosystem, mapped.
               </h1>
-              <p class="max-w-2xl text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
-                MSWiki replaces scattered forum threads and opaque KB pages with canonical entities, switchable{" "}
-                <strong>Abstraction vs. Implementation</strong> tree views, node-centric ego-graph navigation, and{" "}
-                <strong>build-scoped</strong> claim provenance.
+              <p class="max-w-xl text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
+                Windows subsystems, cloud policies, and undocumented internals — one knowledge graph with switchable
+                views.
               </p>
 
-              <form
-                onSubmit={handleSearch}
-                class="flex flex-col gap-2.5 sm:flex-row sm:max-w-xl"
-                {...({ toolname: "search_mswiki_home", tooldescription: "Search MSWiki articles by Windows subsystem, registry key, policy, or cloud service" } as Record<string, string>)}
-              >
-                <div class="relative flex-1">
-                  <SearchIcon class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
-                  <input
-                    type="search"
-                    value={query()}
-                    onInput={(e) => setQuery(e.currentTarget.value)}
-                    placeholder="Try WinSxS, ViVe, Entra ID, ADMX, Phone Link…"
-                    class="h-11 w-full rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] pl-9 pr-3 text-sm text-[var(--ink-primary)] shadow-soft-sm placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
-                  />
-                </div>
-                <Button type="submit" size="lg">
-                  Search <ArrowRightIcon class="h-4 w-4" />
-                </Button>
-              </form>
+              <div class="space-y-2.5">
+                <form
+                  onSubmit={handleSearch}
+                  class="flex max-w-xl items-stretch overflow-hidden rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-soft-sm transition-shadow focus-within:border-[var(--accent-primary)] focus-within:ring-2 focus-within:ring-[var(--accent-primary)]/25"
+                  {...({ toolname: "search_mswiki_home", tooldescription: "Search MSWiki articles by Windows subsystem, registry key, policy, or cloud service" } as Record<string, string>)}
+                >
+                  <div class="relative flex flex-1 items-center min-w-0">
+                    <SearchIcon class="pointer-events-none absolute left-3 h-4 w-4 text-[var(--ink-muted)]" />
+                    <input
+                      type="search"
+                      value={query()}
+                      onInput={(e) => setQuery(e.currentTarget.value)}
+                      placeholder="Try WinSxS, ViVe, Entra ID, ADMX, Phone Link…"
+                      class="h-11 w-full bg-transparent pl-9 pr-3 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    class="mswiki-hero-search-btn inline-flex h-11 shrink-0 cursor-pointer items-center justify-center border-l border-white/15 px-5 text-sm font-medium focus-visible:outline-none"
+                  >
+                    <span class="relative z-10 inline-flex items-center gap-1.5">
+                      Search <ArrowRightIcon class="h-4 w-4" />
+                    </span>
+                  </button>
+                </form>
+
+                <a
+                  href="/about"
+                  class="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--accent-primary)] no-underline hover:underline"
+                >
+                  How MSWiki works <ArrowRightIcon class="h-3 w-3" />
+                </a>
+              </div>
             </div>
 
             <div class="lg:col-span-4">
@@ -223,18 +234,19 @@ export default function Home() {
       </section>
 
       {/* Interactive Multi-Slice Tree Preview */}
-      <section class="mswiki-container py-14">
-        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
-          <div class="space-y-1.5">
+      <section class="mswiki-container py-12">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
+          <div class="space-y-1">
             <div class="eyebrow inline-flex items-center gap-1.5">
               <LayersIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              Projection Rules &amp; Scope Tiers
+              Graph Slices
             </div>
-            <h2 class="text-2xl font-bold tracking-tight">Same dataset, different tree slices</h2>
-            <p class="max-w-2xl text-sm text-[var(--ink-secondary)]">
-              Only Entry-Point <strong>Tier 1</strong> anchors appear at the root. Contextual edges like{" "}
-              <code>depends_on</code> and <code>conflicts_with</code> stay out of global trees until you focus a node or
-              switch to the Dependency Lens.
+            <h2 class="text-2xl font-bold tracking-tight">Same entities, different views</h2>
+            <p class="text-sm text-[var(--ink-secondary)]">
+              Switch perspectives without duplicating pages.{" "}
+              <a href="/about#slices" class="text-[var(--accent-primary)] hover:underline">
+                How slices work
+              </a>
             </p>
           </div>
           <a href="/explore" class="no-underline">
@@ -261,28 +273,30 @@ export default function Home() {
         </Card>
       </section>
 
-      {/* Asymmetric Ledger: Featured Articles + Build-Scoped Provenance */}
-      <section class="mswiki-container py-6">
+      {/* Asymmetric Ledger: Featured Entries + Compact Provenance Feed */}
+      <section class="mswiki-container py-4">
         <div class="grid gap-8 lg:grid-cols-12">
           <div class="lg:col-span-7 space-y-4">
-            <div class="eyebrow">Featured Compendium Entries</div>
+            <div class="eyebrow">Featured Entries</div>
             <div class="grid gap-4 sm:grid-cols-2">
-              <For each={effectiveOverview()?.featured ?? []}>
+              <For each={(effectiveOverview()?.featured ?? []).slice(0, 4)}>
                 {(item: any) => (
                   <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
                     <TextureCard class="h-full transition-transform duration-150 group-hover:-translate-y-0.5">
                       <TextureCardHeader>
-                        <div class="flex flex-wrap gap-1 mb-1.5">
-                          <For each={(item.categories || []).slice(0, 2)}>
-                            {(cat: string) => <Badge variant="outline">{cat}</Badge>}
-                          </For>
-                        </div>
+                        <Show when={(item.categories || [])[0]}>
+                          {(cat) => (
+                            <div class="mb-1.5">
+                              <Badge variant="outline">{cat()}</Badge>
+                            </div>
+                          )}
+                        </Show>
                         <TextureCardTitle class="group-hover:text-[var(--accent-primary)] transition-colors">
                           {item.title}
                         </TextureCardTitle>
                       </TextureCardHeader>
                       <TextureCardContent class="pt-0">
-                        <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
+                        <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
                       </TextureCardContent>
                     </TextureCard>
                   </a>
@@ -292,29 +306,29 @@ export default function Home() {
           </div>
 
           <div class="lg:col-span-5 space-y-4">
-            <div class="eyebrow inline-flex items-center gap-1.5">
-              <ShieldCheckIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
-              Build-Scoped Provenance Feed
+            <div class="flex items-center justify-between gap-2">
+              <div class="eyebrow inline-flex items-center gap-1.5">
+                <ShieldCheckIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
+                Recent Build Claims
+              </div>
+              <a href="/about#provenance" class="text-xs text-[var(--accent-primary)] hover:underline">
+                About provenance
+              </a>
             </div>
             <div class="space-y-3">
               <For each={effectiveOverview()?.recentClaims ?? []}>
                 {(claim: any) => (
-                  <Card class="p-4 space-y-2.5">
+                  <Card class="p-4 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <Badge variant={badgeVariantForTier(claim.verification_status)}>
                         {claim.verification_status}
                       </Badge>
                       <span class="font-mono text-[0.7rem] text-[var(--ink-muted)]">{claim.scope_label || claim.scope_key}</span>
                     </div>
-                    <p class="text-xs leading-relaxed text-[var(--ink-primary)]">{claim.claim_summary}</p>
-                    <Show when={claim.reproducible_snippet}>
-                      <CodeBlock
-                        code={[{ label: "Check", code: claim.reproducible_snippet, language: "powershell" }]}
-                      />
-                    </Show>
+                    <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-primary)]">{claim.claim_summary}</p>
                     <div class="flex items-center justify-between text-[0.72rem] text-[var(--ink-muted)]">
                       <span>
-                        by <strong class="text-[var(--ink-secondary)]">{claim.author_name}</strong> ({claim.author_tier})
+                        <strong class="text-[var(--ink-secondary)]">{claim.author_name}</strong> ({claim.author_tier})
                       </span>
                       <Show when={claim.page_slug}>
                         <a href={`/wiki/${encodeURIComponent(claim.page_slug)}`} class="text-[var(--accent-primary)] hover:underline">
@@ -330,52 +344,56 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Federation + Helium Batch Highlight */}
-      <section class="mswiki-container py-12">
+      {/* Federation + Seeding Pipeline Highlight */}
+      <section class="mswiki-container py-10">
         <div class="grid gap-6 lg:grid-cols-12">
           <div class="lg:col-span-7">
-            <BorderBeamCard class="p-6 h-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-[var(--radius-panel)]">
-              <div class="space-y-3">
+            <QuadBeamCard class="h-full" innerClass="flex flex-col justify-between gap-4">
+              <div class="space-y-2">
                 <div class="eyebrow inline-flex items-center gap-1.5">
                   <GlobeIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
-                  Wiki Federation Protocol v1
+                  Wiki Federation Protocol
                 </div>
-                <h2 class="text-xl font-bold tracking-tight">Mutual-approval cross-linking across independent wikis</h2>
+                <h2 class="text-xl font-bold tracking-tight">Cross-link across independent wikis</h2>
                 <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  Connect MSWiki with <code>antora-supplemental/antora-wiki</code> or any compatible peer. Handshakes
-                  require admin sign-in approval and ship with a <strong>Zero-DNS admin notification inbox</strong> plus
-                  optional webhook, relay, or SMTP-587 alerts.
+                  Subscribe to peer UUID maps or pair with partner wikis—links stay intact even when pages move.
                 </p>
-                <div class="flex flex-wrap gap-2 pt-1">
-                  <a href="/federation" class="no-underline">
-                    <Button variant="verified" size="sm">
-                      Manage Federation Peers
-                    </Button>
-                  </a>
-                  <a href="/.well-known/wiki-federation.json" target="_blank" class="no-underline">
-                    <Button variant="outline" size="sm">
-                      Inspect Descriptor JSON
-                    </Button>
-                  </a>
-                </div>
               </div>
-            </BorderBeamCard>
+              <div class="flex flex-wrap gap-2">
+                <a href="/federation" class="no-underline">
+                  <Button variant="verified" size="sm">
+                    Manage Peers
+                  </Button>
+                </a>
+                <a href="/about#federation" class="no-underline">
+                  <Button variant="outline" size="sm">
+                    Protocol Details
+                  </Button>
+                </a>
+              </div>
+            </QuadBeamCard>
           </div>
           <div class="lg:col-span-5">
             <Card class="p-6 h-full flex flex-col justify-between gap-4">
               <div class="space-y-2">
-                <div class="eyebrow">Deterministic Tree Seeding</div>
-                <h2 class="text-xl font-bold tracking-tight">Sitemaps &amp; local dumps before LLMs</h2>
+                <div class="eyebrow">Seeding Pipeline</div>
+                <h2 class="text-xl font-bold tracking-tight">Structured seeds, grounded drafts</h2>
                 <p class="text-sm text-[var(--ink-secondary)]">
-                  Seed the taxonomy deterministically from ADMX XMLs, Registry keys, services, and sitemaps — then run
-                  <strong> Gemini Helium Batch API</strong> at 50% off with local grounding.
+                  Build trees from ADMX, Registry, and sitemaps before batch-drafting articles.
                 </p>
               </div>
-              <a href="/pipeline" class="no-underline">
-                <Button variant="secondary" size="sm">
-                  Open Pipeline &amp; Cost Estimator <ArrowRightIcon class="h-3.5 w-3.5" />
-                </Button>
-              </a>
+              <div class="flex flex-wrap gap-2">
+                <a href="/pipeline" class="no-underline">
+                  <Button variant="secondary" size="sm">
+                    Open Pipeline <ArrowRightIcon class="h-3.5 w-3.5" />
+                  </Button>
+                </a>
+                <a href="/about#pipeline" class="no-underline">
+                  <Button variant="outline" size="sm">
+                    Pipeline Details
+                  </Button>
+                </a>
+              </div>
             </Card>
           </div>
         </div>

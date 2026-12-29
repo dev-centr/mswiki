@@ -2,6 +2,7 @@ import { Head } from "@solidjs/meta";
 import { createRouter, defineRoutes } from "@solidjs/router";
 import { Loading } from "solid-js";
 import { AppShell } from "~/components/AppShell";
+import AboutPage from "~/routes/About";
 import ArticlePage from "~/routes/Article";
 import ExplorePage from "~/routes/Explore";
 import FederationPage from "~/routes/Federation";
@@ -11,6 +12,7 @@ import "~/styles/app.css";
 
 const routes = defineRoutes([
   { path: "/", component: Home },
+  { path: "/about", component: AboutPage },
   { path: "/wiki/:slug", component: ArticlePage },
   { path: "/explore", component: ExplorePage },
   { path: "/federation", component: FederationPage },

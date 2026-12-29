@@ -18,8 +18,9 @@ function IconBase(props: { class?: string; children: JSX.Element; viewBox?: stri
   );
 }
 
-/** Custom geometric unofficial MSWiki mark (layered knowledge-graph nodes, NOT a 4-pane logo). */
-export function MsWikiMark(props: { class?: string }) {
+/** Custom geometric unofficial MSWiki mark (connected 4-node knowledge graph, distinct from the 4-pane window mark). */
+export function MsWikiMark(props: { class?: string; gradId?: string }) {
+  const gradId = () => props.gradId ?? "mswiki-bg";
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -27,12 +28,24 @@ export function MsWikiMark(props: { class?: string }) {
       class={props.class ?? "h-7 w-7 shrink-0"}
       aria-hidden="true"
     >
-      <rect width="32" height="32" rx="8" fill="var(--accent-primary)" />
-      <path d="M9 21 L16 10 L23 21" stroke="var(--accent-on-primary)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M9 21 L23 21" stroke="var(--accent-on-primary)" stroke-width="1.6" stroke-opacity="0.55" fill="none" />
-      <circle cx="16" cy="10" r="3" fill="var(--accent-verified)" stroke="var(--accent-on-primary)" stroke-width="1.5" />
-      <circle cx="9" cy="21" r="2.75" fill="var(--accent-on-primary)" />
-      <circle cx="23" cy="21" r="2.75" fill="var(--accent-on-primary)" />
+      <defs>
+        <linearGradient id={gradId()} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#004578" />
+          <stop offset="100%" stop-color="#002b4e" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8" fill={`url(#${gradId()})`} />
+      <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1" />
+      <line x1="24.6" y1="10.4" x2="18.0" y2="24.6" stroke="#DCE8F5" stroke-opacity="0.65" stroke-width="1.75" stroke-linecap="round" />
+      <g stroke="#DCE8F5" stroke-opacity="0.94" stroke-width="2" stroke-linecap="round" fill="none">
+        <line x1="14.0" y1="15.4" x2="7.4" y2="7.4" />
+        <line x1="14.0" y1="15.4" x2="24.6" y2="10.4" />
+        <line x1="14.0" y1="15.4" x2="18.0" y2="24.6" />
+      </g>
+      <circle cx="7.4" cy="7.4" r="3" fill="#F25022" />
+      <circle cx="24.6" cy="10.4" r="3" fill="#7FBA00" />
+      <circle cx="18.0" cy="24.6" r="3" fill="#FFB900" />
+      <circle cx="14.0" cy="15.4" r="3.5" fill="#4CC2FF" />
     </svg>
   );
 }
