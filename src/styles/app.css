@@ -39,7 +39,7 @@
     background-image: var(--surface-ambient-wash);
   }
 
-  /* Conjoined hero search button: darker Windows-blue with left radial (azure) + right conic arc-length (emerald-teal) blended gradients */
+  /* Conjoined hero search button: darker Windows-blue with left conic arc-length (azure) + right radial (emerald-teal) with swapped stops */
   .mswiki-hero-search-btn {
     position: relative;
     overflow: hidden;
@@ -57,30 +57,32 @@
     transition: opacity 180ms var(--ease-standard);
   }
 
-  /* Left: radial graduation emerging outward from its center */
+  /* Left: angled / arc-length graduation (conic gradient) with swapped dark-to-bright arc stops, feathered into the right half */
   .mswiki-hero-search-btn::before {
-    background: radial-gradient(
-      ellipse 78% 135% at 16% 50%,
-      rgba(76, 194, 255, 0.54) 0%,
-      rgba(0, 120, 212, 0.28) 44%,
-      transparent 78%
+    background: conic-gradient(
+      from 195deg at 14% 58%,
+      transparent 0deg,
+      rgba(0, 42, 84, 0.44) 65deg,
+      rgba(0, 132, 232, 0.48) 145deg,
+      rgba(96, 195, 255, 0.6) 220deg,
+      transparent 295deg
     );
-    opacity: 0.94;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 48%, transparent 90%);
+    mask-image: linear-gradient(to right, #000 0%, #000 48%, transparent 90%);
+    opacity: 0.95;
   }
 
-  /* Right: angled / arc-length graduation (conic gradient) in contrasting Fluent emerald-teal, feathered into the left half */
+  /* Right: radial graduation in contrasting Fluent emerald-teal with swapped center/outer stops (deep core blooming into a luminous ring) */
   .mswiki-hero-search-btn::after {
-    background: conic-gradient(
-      from 180deg at 86% 58%,
-      transparent 0deg,
-      rgba(0, 42, 84, 0.38) 55deg,
-      rgba(20, 196, 168, 0.62) 115deg,
-      rgba(13, 148, 136, 0.38) 165deg,
-      transparent 225deg
+    background: radial-gradient(
+      ellipse 80% 138% at 84% 50%,
+      rgba(0, 46, 86, 0.44) 0%,
+      rgba(13, 148, 136, 0.34) 26%,
+      rgba(20, 196, 168, 0.58) 46%,
+      rgba(13, 148, 136, 0.24) 66%,
+      transparent 84%
     );
-    -webkit-mask-image: linear-gradient(to left, #000 0%, #000 48%, transparent 90%);
-    mask-image: linear-gradient(to left, #000 0%, #000 48%, transparent 90%);
-    opacity: 0.95;
+    opacity: 0.94;
   }
 
   .mswiki-hero-search-btn:hover {
