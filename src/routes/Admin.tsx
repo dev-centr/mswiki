@@ -4,10 +4,11 @@ import { useAuth } from "~/components/AppShell";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { Input, Textarea } from "~/components/ui/input";
 import { BellIcon, GlobeIcon, ShieldCheckIcon, TerminalIcon } from "~/components/ui/icons";
 import { PipelineWorkbench } from "~/routes/Pipeline";
 
-type AdminTab = "setup" | "pipeline" | "inbox";
+type AdminTab = "setup" | "digest" | "pipeline" | "inbox";
 
 export default function AdminPage() {
   const { user, hasUsers, openAuthModal } = useAuth();
@@ -18,6 +19,9 @@ export default function AdminPage() {
   const [handshakes, setHandshakes] = createSignal<any[]>([]);
   const [statusMsg, setStatusMsg] = createSignal<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = createSignal(false);
+  const [exportedDigest, setExportedDigest] = createSignal("");
+  const [importDigest, setImportDigest] = createSignal("");
+  const [digestAnalysis, setDigestAnalysis] = createSignal<any>(null);
 
   const isAdmin = () => user()?.role === "admin";
 
@@ -38,7 +42,7 @@ export default function AdminPage() {
   onSettled(() => {
     if (typeof window !== "undefined") {
       const q = new URLSearchParams(window.location.search).get("tab");
-      if (q === "inbox" || q === "pipeline" || q === "setup") {
+      if (q === "inbox" || q === "pipeline" || q === "setup" || q === "digest") {
         setTab(q);
       }
     }
@@ -95,11 +99,74 @@ export default function AdminPage() {
     }
   };
 
+  const exportDigest = async () => {
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch("/api/v1/config/digest/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMsg({ kind: "err", text: data.error || "Digest export failed." });
+      } else {
+        setExportedDigest(JSON.stringify(data.digest, null, 2));
+        setStatusMsg({
+          kind: "ok",
+          text: `Exported signed digest (engine v${data.digest.engineVersion}, schema v${data.digest.schemaVersion}).`,
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inspectDigest = async () => {
+    setBusy(true);
+    setStatusMsg(null);
+    setDigestAnalysis(null);
+    try {
+      const res = await fetch("/api/v1/config/digest/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ digest: importDigest() }),
+      });
+      setDigestAnalysis(await res.json());
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const applyDigest = async () => {
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch("/api/v1/config/digest/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ digest: importDigest() }),
+      });
+      const data = await res.json();
+      setDigestAnalysis(data.analysis || null);
+      setStatusMsg({
+        kind: res.ok ? "ok" : "err",
+        text: res.ok
+          ? `Applied ${data.analysis?.willImport?.length ?? 0} compatible setting(s).`
+          : data.error || "Digest could not be applied.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const unreadCount = () => notifications().filter((n) => !n.is_read).length;
   const pendingHandshakes = () => handshakes().filter((h) => h.status === "pending_local");
 
   const tabs: Array<{ id: AdminTab; label: string }> = [
     { id: "setup", label: "Setup & Discovery" },
+    { id: "digest", label: "Config Digest" },
     { id: "pipeline", label: "Seeding Pipeline" },
     { id: "inbox", label: "Federation & Inbox" },
   ];
@@ -278,6 +345,89 @@ export default function AdminPage() {
                   </Button>
                 </div>
               </div>
+            </Card>
+          </div>
+        </Show>
+
+        <Show when={tab() === "digest"}>
+          <div class="grid gap-6 lg:grid-cols-2">
+            <Card class="p-6 space-y-4">
+              <div class="space-y-1">
+                <div class="eyebrow">Powered by @dev-centr/graphwiki</div>
+                <h2 class="text-lg font-semibold">Export Signed Config Digest</h2>
+                <p class="text-xs text-[var(--ink-secondary)]">
+                  Export MSWiki&apos;s version-stamped, SHA-256/HMAC-signed config digest for backup or importing into another GraphWiki instance.
+                </p>
+              </div>
+              <Button size="sm" disabled={busy()} onClick={() => void exportDigest()}>
+                Generate Signed Digest
+              </Button>
+              <Show when={exportedDigest()}>
+                <Textarea readonly value={exportedDigest()} class="font-mono text-[0.72rem] min-h-[12rem]" />
+              </Show>
+            </Card>
+
+            <Card class="p-6 space-y-4">
+              <div class="space-y-1">
+                <div class="eyebrow">Dry-Run Compatibility Check</div>
+                <h2 class="text-lg font-semibold">Import Config Digest</h2>
+                <p class="text-xs text-[var(--ink-secondary)]">
+                  Paste a signed JSON digest (e.g. exported from the GraphWiki Demo Admin sandbox). Incompatible or unknown fields are flagged before anything changes.
+                </p>
+              </div>
+              <Textarea
+                value={importDigest()}
+                onInput={(e) => {
+                  setImportDigest(e.currentTarget.value);
+                  setDigestAnalysis(null);
+                }}
+                placeholder='{"format":"graphwiki-config-digest", ...}'
+                class="font-mono text-[0.72rem] min-h-[9rem]"
+              />
+              <div class="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" disabled={busy() || !importDigest().trim()} onClick={() => void inspectDigest()}>
+                  Check Compatibility
+                </Button>
+                <Show when={digestAnalysis()?.canApply}>
+                  <Button size="sm" variant="verified" disabled={busy()} onClick={() => void applyDigest()}>
+                    Apply Compatible ({digestAnalysis().willImport.length})
+                  </Button>
+                </Show>
+              </div>
+              <Show when={digestAnalysis()}>
+                {(a) => (
+                  <div class="space-y-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
+                    <div class="flex flex-wrap gap-2">
+                      <Badge variant={a().signatureStatus === "verified_local" || a().signatureStatus === "verified_portable" ? "verified" : "danger"}>
+                        {a().signatureStatus}
+                      </Badge>
+                      <Badge variant={a().versionCompatibility === "exact" ? "default" : a().versionCompatibility === "major_mismatch" ? "danger" : "undocumented"}>
+                        {a().versionCompatibility}
+                      </Badge>
+                    </div>
+                    <Show when={(a().willNotImport || []).length > 0}>
+                      <div class="rounded border border-[var(--accent-danger)]/35 bg-[var(--accent-danger-soft)] p-2.5 space-y-1">
+                        <div class="font-semibold text-[var(--accent-danger)]">Will NOT import ({a().willNotImport.length})</div>
+                        <For each={a().willNotImport}>
+                          {(item: any) => (
+                            <div><code>{item.key}</code>: {item.message}</div>
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+                    <Show when={(a().willImport || []).length > 0}>
+                      <div class="rounded border border-[var(--accent-verified)]/35 bg-[var(--accent-verified-soft)] p-2.5 space-y-1">
+                        <div class="font-semibold text-[var(--accent-verified)]">Will import ({a().willImport.length})</div>
+                        <For each={a().willImport}>
+                          {(item: any) => (
+                            <div><code>{item.key}</code>: {String(item.currentValue)} → <strong>{String(item.incomingValue)}</strong></div>
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+                  </div>
+                )}
+              </Show>
             </Card>
           </div>
         </Show>

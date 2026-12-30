@@ -25,7 +25,7 @@ export default defineConfig({
     external: ["node:sqlite", "node:crypto", "node:fs", "node:path", "node:url"],
   },
   optimizeDeps: {
-    exclude: ["@hci-nerdz/cult-ui-solid"],
+    exclude: ["@hci-nerdz/cult-ui-solid", "@dev-centr/graphwiki"],
   },
   build: {
     target: "esnext",

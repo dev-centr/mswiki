@@ -24,6 +24,7 @@
     "seed:helium-batch": "node scripts/generate-helium-batch.mjs --dry-run"
   },
   "dependencies": {
+    "@dev-centr/graphwiki": "github:dev-centr/graphwiki",
     "@fontsource-variable/plus-jakarta-sans": "^5.2.8",
     "@fontsource/ibm-plex-mono": "^5.2.7",
     "@fontsource/ibm-plex-sans": "^5.2.7",

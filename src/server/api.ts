@@ -2,6 +2,18 @@ import type { DatabaseSync } from "node:sqlite";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  analyzeConfigDigestImport,
+  CONFIG_SCHEMA_VERSION,
+  ENGINE_VERSION,
+  signConfigDigest,
+} from "@dev-centr/graphwiki/config-digest";
+import {
+  DEFAULT_SITE_CONFIG,
+  extractOverrides,
+  mergeSiteConfig,
+  type WikiSiteConfig,
+} from "@dev-centr/graphwiki/site-config";
+import {
   buildSessionCookie,
   clearSessionCookie,
   consumePasswordResetToken,
@@ -126,6 +138,99 @@ export async function handleApiRequest(
       });
     }
     return new Response("Not found", { status: 404 });
+  }
+
+  // --- Site Config & Version-Signed Config Digests (powered by @dev-centr/graphwiki) ---
+  const mswikiBaseConfig: WikiSiteConfig = mergeSiteConfig(DEFAULT_SITE_CONFIG, {
+    siteName: "MSWiki",
+    eyebrowText: "UNOFFICIAL",
+    heroTitle: "The Microsoft ecosystem, mapped.",
+    heroSubtitle: "Windows subsystems, cloud policies, and undocumented internals — an unofficial, graph-powered wiki.",
+    searchPlaceholder: "Try WinSxS, ViVe, Entra ID, ADMX, Phone Link…",
+    iconPreset: "graph-quad",
+    accentPrimary: "#005a9e",
+    accentHeroBase: "#004b87",
+    uiSkin: "modern",
+    showFederationBanner: true,
+    footerDisclaimer:
+      "Community-maintained Microsoft ecosystem compendium. Not affiliated with, sponsored by, or endorsed by Microsoft Corporation.",
+    aboutUrl: "/about",
+    demoMode: false,
+  });
+  const readStoredOverrides = (): Partial<WikiSiteConfig> => {
+    const row = db.prepare("SELECT value FROM wiki_settings WHERE key = 'site_config_overrides'").get() as { value: string } | undefined;
+    if (!row?.value) return {};
+    try {
+      const p = JSON.parse(row.value);
+      return p && typeof p === "object" ? (p as Partial<WikiSiteConfig>) : {};
+    } catch {
+      return {};
+    }
+  };
+  const writeStoredOverrides = (overrides: Partial<WikiSiteConfig>) => {
+    db.prepare(
+      "INSERT INTO wiki_settings (key, value) VALUES ('site_config_overrides', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).run(JSON.stringify(overrides));
+  };
+
+  if (path === "/api/v1/site/config" && method === "GET") {
+    const overrides = readStoredOverrides();
+    return json({
+      config: mergeSiteConfig(mswikiBaseConfig, overrides),
+      baseConfig: mswikiBaseConfig,
+      overrides,
+      engineVersion: ENGINE_VERSION,
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      demoMode: false,
+      isDemoAdmin: false,
+    });
+  }
+
+  if (path === "/api/v1/site/config" && method === "PUT") {
+    if (auth.role !== "admin") return json({ error: "Admin sign-in required." }, 403);
+    const body = (await req.json().catch(() => ({}))) as Partial<WikiSiteConfig>;
+    const merged = mergeSiteConfig(mswikiBaseConfig, { ...readStoredOverrides(), ...body });
+    const nextOverrides = extractOverrides(mswikiBaseConfig, merged);
+    writeStoredOverrides(nextOverrides);
+    return json({ ok: true, config: merged, overrides: nextOverrides });
+  }
+
+  if (path === "/api/v1/config/digest/export" && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin sign-in required." }, 403);
+    const body = (await req.json().catch(() => ({}))) as { overrides?: Record<string, unknown> };
+    const sourceOverrides =
+      body.overrides && typeof body.overrides === "object" ? body.overrides : readStoredOverrides();
+    const digest = signConfigDigest(sourceOverrides, {
+      signingSecret: process.env.CONFIG_SIGNING_SECRET,
+      source: siteName,
+    });
+    return json({ ok: true, digest });
+  }
+
+  if (path === "/api/v1/config/digest/inspect" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as { digest?: unknown };
+    const effective = mergeSiteConfig(mswikiBaseConfig, readStoredOverrides());
+    const analysis = analyzeConfigDigestImport(body.digest ?? body, effective, {
+      signingSecret: process.env.CONFIG_SIGNING_SECRET,
+    });
+    return json(analysis, analysis.signatureStatus === "malformed" ? 400 : 200);
+  }
+
+  if (path === "/api/v1/config/digest/apply" && method === "POST") {
+    if (auth.role !== "admin") return json({ error: "Admin sign-in required." }, 403);
+    const body = (await req.json().catch(() => ({}))) as { digest?: unknown };
+    const currentOverrides = readStoredOverrides();
+    const effective = mergeSiteConfig(mswikiBaseConfig, currentOverrides);
+    const analysis = analyzeConfigDigestImport(body.digest ?? body, effective, {
+      signingSecret: process.env.CONFIG_SIGNING_SECRET,
+    });
+    if (!analysis.canApply) {
+      return json({ error: "Config digest cannot be applied due to signature or version incompatibility.", analysis }, 400);
+    }
+    const merged = mergeSiteConfig(mswikiBaseConfig, { ...currentOverrides, ...analysis.sanitizedOverrides });
+    const nextOverrides = extractOverrides(mswikiBaseConfig, merged);
+    writeStoredOverrides(nextOverrides);
+    return json({ ok: true, config: merged, overrides: nextOverrides, analysis });
   }
 
   // --- Overview & Search ---

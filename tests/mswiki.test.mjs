@@ -296,3 +296,41 @@ test("Federation v1.1 supports permissionless UUID-map subscriptions, ETag 304, 
     delete process.env.MSWIKI_API_TOKEN;
   }
 });
+
+test("MSWiki integrates @dev-centr/graphwiki version-signed Config Digest export and dry-run compatibility check", async () => {
+  const db = makeTestDb();
+  process.env.MSWIKI_API_TOKEN = "test-digest-admin";
+  try {
+    const authHeaders = { Authorization: "Bearer test-digest-admin", "Content-Type": "application/json" };
+    const expRes = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/config/digest/export", {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({
+          overrides: { siteName: "MSWiki Custom", unknownDemoField: "skip-me" },
+        }),
+      }),
+      { db }
+    );
+    assert.equal(expRes.status, 200);
+    const { digest } = await expRes.json();
+    assert.equal(digest.format, "graphwiki-config-digest");
+
+    const inspRes = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/config/digest/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ digest }),
+      }),
+      { db }
+    );
+    assert.equal(inspRes.status, 200);
+    const analysis = await inspRes.json();
+    assert.equal(analysis.signatureStatus, "verified_portable");
+    assert.equal(analysis.willImport.length, 1);
+    assert.equal(analysis.willNotImport.length, 1);
+    assert.equal(analysis.willNotImport[0].key, "unknownDemoField");
+  } finally {
+    delete process.env.MSWIKI_API_TOKEN;
+  }
+});
