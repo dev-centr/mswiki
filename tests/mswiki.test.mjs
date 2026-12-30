@@ -433,3 +433,88 @@ test("MSWiki overview serves persisted daily Article of the Day that rotates day
   assert.notEqual(d1a.articleOfTheDay.slug, d2.articleOfTheDay.slug);
   assert.equal(db.prepare("SELECT COUNT(*) AS c FROM daily_featured_articles").get().c, 2);
 });
+
+test("MSWiki two-direction subscriptions notify subscribers, promote mutual Friend Wikis, and downgrade on unsubscribe", async () => {
+  const dbA = makeTestDb();
+  const dbB = makeTestDb();
+  process.env.MSWIKI_API_TOKEN = "test-mutual-admin";
+  try {
+    const authHeaders = { Authorization: "Bearer test-mutual-admin", "Content-Type": "application/json" };
+    const routeFetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input.url;
+      const req = new Request(url, init);
+      if (url.startsWith("http://wiki-a.test")) {
+        return handleApiRequest(req, { db: dbA, fetchImpl: routeFetch });
+      }
+      if (url.startsWith("http://wiki-b.test")) {
+        return handleApiRequest(req, { db: dbB, fetchImpl: routeFetch });
+      }
+      throw new Error(`Unexpected URL in test: ${url}`);
+    };
+
+    // Wiki B subscribes to Wiki A -> Wiki A automatically records Wiki B as a subscriber
+    const subBtoA = await routeFetch("http://wiki-b.test/api/v1/federation/subscriptions", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ baseUrl: "http://wiki-a.test", prefix: "wikia", displayName: "Wiki A" }),
+    });
+    assert.equal(subBtoA.status, 201);
+    const jB = await subBtoA.json();
+    assert.equal(jB.subscriberNotified, true);
+    assert.equal(jB.isFriendWiki, false);
+
+    const a1 = await (await routeFetch("http://wiki-a.test/api/v1/federation/peers")).json();
+    assert.equal(a1.subscribers.length, 1);
+    assert.equal(a1.subscribers[0].base_url, "http://wiki-b.test");
+    assert.equal(a1.subscribedTo.length, 0);
+    assert.equal(a1.friends.length, 0);
+
+    const b1 = await (await routeFetch("http://wiki-b.test/api/v1/federation/peers")).json();
+    assert.equal(b1.subscribedTo.length, 1);
+    assert.equal(b1.subscribedTo[0].base_url, "http://wiki-a.test");
+    assert.equal(b1.subscribers.length, 0);
+    assert.equal(b1.friends.length, 0);
+
+    // Reciprocal subscription promotes both to Friend Wikis
+    const subAtoB = await routeFetch("http://wiki-a.test/api/v1/federation/subscriptions", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ baseUrl: "http://wiki-b.test", prefix: "wikib", displayName: "Wiki B" }),
+    });
+    assert.equal(subAtoB.status, 201);
+    const jA = await subAtoB.json();
+    assert.equal(jA.subscriberNotified, true);
+    assert.equal(jA.isFriendWiki, true);
+
+    const a2 = await (await routeFetch("http://wiki-a.test/api/v1/federation/peers")).json();
+    assert.equal(a2.friends.length, 1);
+    assert.equal(a2.subscribedTo.length, 0);
+    assert.equal(a2.subscribers.length, 0);
+
+    const b2 = await (await routeFetch("http://wiki-b.test/api/v1/federation/peers")).json();
+    assert.equal(b2.friends.length, 1);
+    assert.equal(b2.subscribedTo.length, 0);
+    assert.equal(b2.subscribers.length, 0);
+
+    // Unsubscribe notifies remote and downgrades cleanly
+    const del = await routeFetch("http://wiki-b.test/api/v1/federation/subscriptions/wikia", {
+      method: "DELETE",
+      headers: authHeaders,
+    });
+    assert.equal(del.status, 200);
+
+    const a3 = await (await routeFetch("http://wiki-a.test/api/v1/federation/peers")).json();
+    assert.equal(a3.friends.length, 0);
+    assert.equal(a3.subscribers.length, 0);
+    assert.equal(a3.subscribedTo.length, 1);
+    assert.equal(a3.subscribedTo[0].base_url, "http://wiki-b.test");
+
+    const b3 = await (await routeFetch("http://wiki-b.test/api/v1/federation/peers")).json();
+    assert.equal(b3.friends.length, 0);
+    assert.equal(b3.subscribedTo.length, 0);
+    assert.equal(b3.subscribers.length, 1);
+    assert.equal(b3.subscribers[0].base_url, "http://wiki-a.test");
+  } finally {
+    delete process.env.MSWIKI_API_TOKEN;
+  }
+});

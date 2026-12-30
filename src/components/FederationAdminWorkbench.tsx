@@ -5,7 +5,7 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Input, Textarea } from "~/components/ui/input";
-import { BellIcon, GlobeIcon, ShieldCheckIcon } from "~/components/ui/icons";
+import { BellIcon, GlobeIcon, ShieldCheckIcon, SubInboundArrowBlock, SubMutualArrowBlock, SubOutboundArrowBlock } from "~/components/ui/icons";
 
 export function FederationAdminWorkbench() {
   const { user, openAuthModal } = useAuth();
@@ -196,6 +196,10 @@ export function FederationAdminWorkbench() {
   const permissionlessCaps = () => data()?.capabilityMatrix?.permissionless || [];
   const approvalCaps = () => data()?.capabilityMatrix?.approvalRequired || [];
   const subscriptions = () => data()?.subscriptions || [];
+  const friends = () => data()?.friends || [];
+  const subscribedTo = () => data()?.subscribedTo || [];
+  const subscribers = () => data()?.subscribers || [];
+  const friendUrlSet = () => new Set(friends().map((f: any) => String(f.base_url || "").replace(/\/+$/, "").toLowerCase()));
   const origin = () => (typeof window !== "undefined" ? window.location.origin : "");
 
   return (
@@ -330,13 +334,26 @@ export function FederationAdminWorkbench() {
             </Card>
           </div>
 
-          <Card class="p-5 space-y-3">
-            <h3 class="text-base font-semibold">Active One-Way Subscriptions ({subscriptions().length})</h3>
-            <Show when={subscriptions().length > 0} fallback={<p class="text-xs text-[var(--ink-muted)]">No one-way subscriptions yet.</p>}>
+          <Card class="p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base font-semibold">Outbound Subscriptions ({subscriptions().length})</h3>
+              <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--ink-muted)]">
+                <span class="inline-flex items-center gap-1.5">
+                  <SubMutualArrowBlock class="h-3.5 w-7" />
+                  Friend Wikis: <strong class="text-[var(--ink-primary)]">{friends().length}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <SubOutboundArrowBlock class="h-3.5 w-7 text-[#0078D4] dark:text-[#4CC2FF]" />
+                  Subscribed To: <strong class="text-[var(--ink-primary)]">{subscribedTo().length}</strong>
+                </span>
+              </div>
+            </div>
+            <Show when={subscriptions().length > 0} fallback={<p class="text-xs text-[var(--ink-muted)]">No outbound subscriptions yet.</p>}>
               <div class="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)]">
                 <table class="w-full text-xs border-collapse">
                   <thead>
                     <tr class="bg-[var(--surface-muted)] text-left">
+                      <th class="p-2.5">Type</th>
                       <th class="p-2.5">Prefix</th>
                       <th class="p-2.5">Wiki</th>
                       <th class="p-2.5">Entries</th>
@@ -346,18 +363,68 @@ export function FederationAdminWorkbench() {
                   </thead>
                   <tbody>
                     <For each={subscriptions()}>
-                      {(s: any) => (
+                      {(s: any) => {
+                        const isFriend = () => friendUrlSet().has(String(s.base_url || "").replace(/\/+$/, "").toLowerCase());
+                        return (
+                          <tr class="border-t border-[var(--border-subtle)]">
+                            <td class="p-2.5">
+                              <Show
+                                when={isFriend()}
+                                fallback={
+                                  <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                    <SubOutboundArrowBlock class="h-3.5 w-7 text-[#0078D4] dark:text-[#4CC2FF]" />
+                                    Subscribed To
+                                  </span>
+                                }
+                              >
+                                <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                  <SubMutualArrowBlock class="h-3.5 w-7" />
+                                  Friend Wiki
+                                </span>
+                              </Show>
+                            </td>
+                            <td class="p-2.5 font-mono">{s.prefix}:</td>
+                            <td class="p-2.5"><div class="font-medium">{s.display_name}</div><div class="text-[var(--ink-muted)]">{s.base_url}</div></td>
+                            <td class="p-2.5 font-mono">{s.entry_count}</td>
+                            <td class="p-2.5"><Badge variant={s.webhook_registered ? "verified" : "outline"}>{s.webhook_registered ? "Webhook + Poll" : "Poll / Feed"}</Badge></td>
+                            <td class="p-2.5">
+                              <div class="flex gap-1.5">
+                                <Button size="sm" variant="outline" onClick={() => void syncSubscription(s.slug)}>Sync Delta</Button>
+                                <Button size="sm" variant="destructive" onClick={() => void removeSubscription(s.slug)}>Remove</Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      }}
+                    </For>
+                  </tbody>
+                </table>
+              </div>
+            </Show>
+          </Card>
+
+          <Card class="p-5 space-y-3">
+            <div class="flex items-center gap-2.5">
+              <SubInboundArrowBlock class="h-4 w-8 text-[#107C10] dark:text-[#54B054]" />
+              <h3 class="text-base font-semibold">Incoming Subscribers ({subscribers().length})</h3>
+            </div>
+            <Show when={subscribers().length > 0} fallback={<p class="text-xs text-[var(--ink-muted)]">No one-way inbound subscribers yet. Mutual subscribers appear as Friend Wikis above.</p>}>
+              <div class="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)]">
+                <table class="w-full text-xs border-collapse">
+                  <thead>
+                    <tr class="bg-[var(--surface-muted)] text-left">
+                      <th class="p-2.5">Prefix</th>
+                      <th class="p-2.5">Wiki</th>
+                      <th class="p-2.5">Last Notified</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={subscribers()}>
+                      {(sub: any) => (
                         <tr class="border-t border-[var(--border-subtle)]">
-                          <td class="p-2.5 font-mono">{s.prefix}:</td>
-                          <td class="p-2.5"><div class="font-medium">{s.display_name}</div><div class="text-[var(--ink-muted)]">{s.base_url}</div></td>
-                          <td class="p-2.5 font-mono">{s.entry_count}</td>
-                          <td class="p-2.5"><Badge variant={s.webhook_registered ? "verified" : "outline"}>{s.webhook_registered ? "Webhook + Poll" : "Poll / Feed"}</Badge></td>
-                          <td class="p-2.5">
-                            <div class="flex gap-1.5">
-                              <Button size="sm" variant="outline" onClick={() => void syncSubscription(s.slug)}>Sync Delta</Button>
-                              <Button size="sm" variant="destructive" onClick={() => void removeSubscription(s.slug)}>Remove</Button>
-                            </div>
-                          </td>
+                          <td class="p-2.5 font-mono">{sub.prefix ? `${sub.prefix}:` : "—"}</td>
+                          <td class="p-2.5"><div class="font-medium">{sub.display_name}</div><div class="text-[var(--ink-muted)]">{sub.base_url}</div></td>
+                          <td class="p-2.5 font-mono text-[var(--ink-muted)]">{sub.last_notified_at ? String(sub.last_notified_at).slice(0, 10) : "—"}</td>
                         </tr>
                       )}
                     </For>

@@ -342,6 +342,18 @@ CREATE TABLE IF NOT EXISTS subscribed_uuid_cache (
 );
 CREATE INDEX IF NOT EXISTS idx_sub_uuid_cache_slug ON subscribed_uuid_cache(subscription_id, remote_slug);
 
+CREATE TABLE IF NOT EXISTS federation_subscribers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  base_url TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  prefix TEXT NOT NULL DEFAULT '',
+  descriptor_url TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  first_notified_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  last_notified_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_federation_subscribers_status ON federation_subscribers(status);
+
 CREATE TABLE IF NOT EXISTS handshake_scopes (
   handshake_id TEXT PRIMARY KEY,
   requested_scopes_json TEXT NOT NULL DEFAULT '["official_partner"]',

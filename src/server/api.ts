@@ -671,6 +671,28 @@ export async function handleApiRequest(
     if (!body.callbackUrl) return json({ error: "callbackUrl is required" }, 400);
     return json({ ok: fed.unsubscribeWebhook(String(body.callbackUrl)) });
   }
+  if (path === "/api/v1/federation/subscribers/notify" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as any;
+    if (!body.baseUrl) return json({ error: "baseUrl is required" }, 400);
+    try {
+      const result = await fed.receiveSubscriberNotification({
+        baseUrl: String(body.baseUrl),
+        displayName: body.displayName ? String(body.displayName) : undefined,
+        prefix: body.prefix !== undefined ? String(body.prefix) : undefined,
+        descriptorUrl: body.descriptorUrl ? String(body.descriptorUrl) : undefined,
+        action: body.action === "unsubscribe" ? "unsubscribe" : "subscribe",
+        reviewUrlBase: `${pubUrl}/federation`,
+      });
+      return json({ ok: true, ...result }, result.action === "unsubscribed" ? 200 : 201);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  }
+  if (path === "/api/v1/federation/subscribers" && method === "GET") {
+    return json(fed.getSubscriptionBuckets(), 200, {
+      "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+    });
+  }
   if (path === "/api/v1/federation/subscriptions" && method === "GET") {
     return json({ subscriptions: fed.listSubscriptions(url.searchParams.get("footer") === "1") }, 200, {
       "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
@@ -681,6 +703,11 @@ export async function handleApiRequest(
     const body = (await req.json().catch(() => ({}))) as any;
     if (!body.baseUrl || !body.prefix) return json({ error: "baseUrl and prefix are required" }, 400);
     try {
+      const localPrefix = String(body.localPrefix || siteName)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, "")
+        .slice(0, 24);
       const res = await fed.createOneWaySubscription({
         baseUrl: String(body.baseUrl),
         prefix: String(body.prefix),
@@ -689,6 +716,8 @@ export async function handleApiRequest(
         showInFooter: Boolean(body.showInFooter),
         registerWebhook: Boolean(body.registerWebhook),
         localPublicUrl: pubUrl,
+        localSiteName: siteName,
+        localPrefix,
         fetchImpl: opts?.fetchImpl,
         skipWebhookVerify: Boolean(body.skipWebhookVerify),
       });
@@ -709,7 +738,10 @@ export async function handleApiRequest(
   const subDelMatch = path.match(/^\/api\/v1\/federation\/subscriptions\/([^/]+)$/);
   if (subDelMatch && method === "DELETE") {
     if (auth.role !== "admin") return json({ error: "Admin required" }, 403);
-    const ok = fed.deleteSubscription(decodeURIComponent(subDelMatch[1]));
+    const ok = await fed.deleteSubscriptionAndNotify(decodeURIComponent(subDelMatch[1]), {
+      localPublicUrl: pubUrl,
+      fetchImpl: opts?.fetchImpl,
+    });
     return ok ? json({ ok: true }) : json({ error: "Subscription not found" }, 404);
   }
   if (path === "/api/v1/federation/resolve" && method === "GET") {
@@ -746,6 +778,7 @@ export async function handleApiRequest(
 
   // --- Federation v1.1 (Layer 2 + UI summary) ---
   if (path === "/api/v1/federation/peers" && method === "GET") {
+    const buckets = fed.getSubscriptionBuckets();
     return json({
       protocolVersion: "1.1",
       coreModelVersion: fed.getCoreModelVersion(),
@@ -754,6 +787,9 @@ export async function handleApiRequest(
         approvalRequired: APPROVAL_CAPABILITIES,
       },
       subscriptions: fed.listSubscriptions(false),
+      friends: buckets.friends,
+      subscribedTo: buckets.subscribedTo,
+      subscribers: buckets.subscribers,
       webhookCount: fed.listWebhookSubscribers().length,
       peers: fed.listPeers(auth.role === "admin"),
       cachedSlugs: fed.listCachedSlugs(100),

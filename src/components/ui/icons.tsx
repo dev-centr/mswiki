@@ -1,3 +1,4 @@
+import { createUniqueId } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 function IconBase(props: { class?: string; children: JSX.Element; viewBox?: string }) {
@@ -166,3 +167,51 @@ export const FeaturedStarIcon = (p: { class?: string }) => (
     <path d="M18.5 3.5v3M17 5h3" />
   </IconBase>
 );
+
+/** Outbound subscription ("I subscribe to"): flat left edge, pointed right arrow edge (blue). */
+export const SubOutboundArrowBlock = (p: { class?: string }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 36 18"
+    class={p.class ?? "h-4 w-8 shrink-0 text-[#0078D4] dark:text-[#4CC2FF]"}
+    aria-hidden="true"
+  >
+    <path d="M2 2.5 H24.5 L34 9 L24.5 15.5 H2 Z" fill="currentColor" />
+    <path d="M7 9 H22.5 M18.5 5.5 L22.5 9 L18.5 12.5" stroke="#ffffff" stroke-opacity="0.72" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  </svg>
+);
+
+/** Inbound subscriber ("Subscribes to me"): pointed left arrow edge, flat right edge (emerald green). */
+export const SubInboundArrowBlock = (p: { class?: string }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 36 18"
+    class={p.class ?? "h-4 w-8 shrink-0 text-[#107C10] dark:text-[#54B054]"}
+    aria-hidden="true"
+  >
+    <path d="M34 2.5 H11.5 L2 9 L11.5 15.5 H34 Z" fill="currentColor" />
+    <path d="M29 9 H13.5 M17.5 5.5 L13.5 9 L17.5 12.5" stroke="#ffffff" stroke-opacity="0.72" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  </svg>
+);
+
+/** Mutual Friend Wiki (both wikis subscribe to each other): double-headed green -> blue arrow block. */
+export const SubMutualArrowBlock = (p: { class?: string }) => {
+  const gradId = createUniqueId();
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 36 18"
+      class={p.class ?? "h-4 w-8 shrink-0"}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#107C10" />
+          <stop offset="100%" stop-color="#0078D4" />
+        </linearGradient>
+      </defs>
+      <path d="M10.5 2.5 H25.5 L34 9 L25.5 15.5 H10.5 L2 9 Z" fill={`url(#${gradId})`} />
+      <path d="M13 6 L9.5 9 L13 12 M23 6 L26.5 9 L23 12 M10 9 H26" stroke="#ffffff" stroke-opacity="0.76" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    </svg>
+  );
+};

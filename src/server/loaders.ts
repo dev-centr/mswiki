@@ -100,11 +100,15 @@ export async function loadFederationServer() {
   const db = getDb();
   const notifier = new AdminNotifier(db);
   const fed = new FederationService(db, notifier);
+  const buckets = fed.getSubscriptionBuckets();
   return {
     protocolVersion: "1.1",
     coreModelVersion: fed.getCoreModelVersion(),
     peers: fed.listPeers(false),
     subscriptions: fed.listSubscriptions(false),
+    friends: buckets.friends,
+    subscribedTo: buckets.subscribedTo,
+    subscribers: buckets.subscribers,
     webhookCount: fed.listWebhookSubscribers().length,
   };
 }
