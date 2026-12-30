@@ -11,8 +11,22 @@ import {
   DEFAULT_SITE_CONFIG,
   extractOverrides,
   mergeSiteConfig,
+  type DocumentFormat,
   type WikiSiteConfig,
 } from "@dev-centr/graphwiki/site-config";
+import {
+  beginOAuthAuthorization,
+  buildOAuthStateCookie,
+  clearOAuthStateCookie,
+  completeOAuthSignup,
+  exchangeOAuthCallback,
+  findOAuthProvider,
+  getPendingOAuthSignup,
+  getPublicOAuthProviders,
+  handleOAuthIdentity,
+  OAuthSignupError,
+  readOAuthStateCookie,
+} from "@dev-centr/graphwiki/oauth";
 import {
   buildSessionCookie,
   clearSessionCookie,
@@ -337,6 +351,14 @@ export async function handleApiRequest(
     if (method === "PUT") {
       if (auth.via === "none") return json({ error: "Sign in required to edit pages" }, 401);
       const body = (await req.json().catch(() => ({}))) as any;
+      const effectiveSiteCfg = mergeSiteConfig(mswikiBaseConfig, readStoredOverrides());
+      const enabledFormats = effectiveSiteCfg.enabledFormats?.length
+        ? effectiveSiteCfg.enabledFormats
+        : (["markdown"] as DocumentFormat[]);
+      const requestedFormat = String(body.contentModel || enabledFormats[0] || "markdown").trim().toLowerCase() as DocumentFormat;
+      if (!enabledFormats.includes(requestedFormat)) {
+        return json({ error: `Document format "${requestedFormat}" is disabled on this wiki.` }, 400);
+      }
       const content = String(body.content ?? "");
       const title = String(body.title || slug.replace(/_/g, " ")).trim();
       const summary = String(body.summary || "Web edit").slice(0, 240);
@@ -363,9 +385,9 @@ export async function handleApiRequest(
         const ins = db
           .prepare(
             `INSERT INTO pages (slug, title, full_title, content_model, rendered_html, rendered_toc_json, plain_text, summary, updated_at)
-             VALUES (?, ?, ?, 'markdown', ?, ?, ?, ?, ?)`
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
-          .run(normSlug, title, title, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, String(body.pageSummary || ""), now);
+          .run(normSlug, title, title, requestedFormat, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, String(body.pageSummary || ""), now);
         page = { id: Number(ins.lastInsertRowid), latest_rev_id: null };
         graph.upsertNode({ nodeKey: `page:${normSlug}`, pageId: page.id, entityKind: "concept", displayName: title });
       } else {
@@ -378,13 +400,13 @@ export async function handleApiRequest(
       const revInfo = db
         .prepare(
           `INSERT INTO revisions (page_id, parent_rev_id, content_model, raw_content, summary, author_name, author_id, source_kind, size_bytes, size_delta)
-           VALUES (?, ?, 'markdown', ?, ?, ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(page.id, page.latest_rev_id, content, summary, auth.username, auth.id, auth.via === "bearer" ? "agent" : "human", sizeBytes, delta);
+        .run(page.id, page.latest_rev_id, requestedFormat, content, summary, auth.username, auth.id, auth.via === "bearer" ? "agent" : "human", sizeBytes, delta);
 
       db.prepare(
-        "UPDATE pages SET title = ?, full_title = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, updated_at = ? WHERE id = ?"
-      ).run(title, title, Number(revInfo.lastInsertRowid), rendered.html, JSON.stringify(rendered.toc), rendered.plainText, now, page.id);
+        "UPDATE pages SET title = ?, full_title = ?, content_model = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, updated_at = ? WHERE id = ?"
+      ).run(title, title, requestedFormat, Number(revInfo.lastInsertRowid), rendered.html, JSON.stringify(rendered.toc), rendered.plainText, now, page.id);
 
       db.prepare("DELETE FROM pages_fts WHERE slug = ?").run(normSlug);
       db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, '', ?)").run(normSlug, title, rendered.plainText);
@@ -399,7 +421,7 @@ export async function handleApiRequest(
       });
       await fed.dispatchWebhooksForEvent(ev, opts?.fetchImpl).catch(() => {});
 
-      return json({ ok: true, slug: normSlug, uuid: ident.pageUuid, revId: Number(revInfo.lastInsertRowid) });
+      return json({ ok: true, slug: normSlug, uuid: ident.pageUuid, revId: Number(revInfo.lastInsertRowid), contentModel: requestedFormat });
     }
   }
 
@@ -904,6 +926,123 @@ export async function handleApiRequest(
     return json({ ok: true, message: "Password updated and prior sessions revoked." }, 200, {
       "Set-Cookie": clearSessionCookie(isHttps),
     });
+  }
+
+  // --- OAuth / OIDC (Atomic Signup: requires local username + password before creating user) ---
+  if (path === "/api/v1/auth/oauth/providers" && method === "GET") {
+    return json({ providers: getPublicOAuthProviders() });
+  }
+  const oauthStartMatch = path.match(/^\/api\/v1\/auth\/oauth\/([^/]+)\/start$/);
+  if (oauthStartMatch && method === "GET") {
+    const provider = findOAuthProvider(decodeURIComponent(oauthStartMatch[1]));
+    if (!provider) return json({ error: "OAuth provider is not configured." }, 404);
+    const redirectUri = `${pubUrl}/api/v1/auth/oauth/${encodeURIComponent(provider.id)}/callback`;
+    try {
+      const { authUrl, cookiePayload } = await beginOAuthAuthorization(provider, {
+        redirectUri,
+        fetchImpl: opts?.fetchImpl,
+      });
+      const headers = new Headers();
+      headers.set("Location", authUrl);
+      headers.append("Set-Cookie", buildOAuthStateCookie(cookiePayload, isHttps));
+      return new Response(null, { status: 302, headers });
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : "Failed to start OAuth flow." }, 502);
+    }
+  }
+  const oauthCallbackMatch = path.match(/^\/api\/v1\/auth\/oauth\/([^/]+)\/callback$/);
+  if (oauthCallbackMatch && method === "GET") {
+    const provider = findOAuthProvider(decodeURIComponent(oauthCallbackMatch[1]));
+    if (!provider) return json({ error: "OAuth provider is not configured." }, 404);
+    const savedState = readOAuthStateCookie(req);
+    const stateParam = url.searchParams.get("state") || "";
+    const code = url.searchParams.get("code") || "";
+    const errParam = url.searchParams.get("error");
+    const wantsJson = (req.headers.get("accept") || "").includes("application/json");
+    if (errParam) {
+      return json({ error: `OAuth provider returned error: ${errParam}` }, 400, {
+        "Set-Cookie": clearOAuthStateCookie(isHttps),
+      });
+    }
+    if (!savedState || savedState.provider !== provider.id || !stateParam || savedState.state !== stateParam) {
+      return json({ error: "Invalid or expired OAuth state cookie." }, 400, {
+        "Set-Cookie": clearOAuthStateCookie(isHttps),
+      });
+    }
+    const redirectUri = `${pubUrl}/api/v1/auth/oauth/${encodeURIComponent(provider.id)}/callback`;
+    try {
+      const profile = await exchangeOAuthCallback(provider, {
+        code,
+        codeVerifier: savedState.codeVerifier,
+        redirectUri,
+        fetchImpl: opts?.fetchImpl,
+        devProfile:
+          provider.id === "dev"
+            ? {
+                subject: url.searchParams.get("sub") || undefined,
+                email: url.searchParams.get("email") || undefined,
+                displayName: url.searchParams.get("name") || undefined,
+                suggestedUsername: url.searchParams.get("username") || undefined,
+              }
+            : undefined,
+      });
+      const outcome = handleOAuthIdentity(db, profile);
+      const headers = new Headers();
+      headers.append("Set-Cookie", clearOAuthStateCookie(isHttps));
+      if (outcome.status === "logged_in") {
+        headers.append("Set-Cookie", buildSessionCookie(outcome.sessionToken, isHttps));
+        if (wantsJson) {
+          headers.set("Content-Type", "application/json; charset=utf-8");
+          return new Response(JSON.stringify({ ok: true, status: "logged_in", user: outcome.user, provider: outcome.provider }), {
+            status: 200,
+            headers,
+          });
+        }
+        headers.set("Location", "/");
+        return new Response(null, { status: 302, headers });
+      }
+      if (wantsJson) {
+        headers.set("Content-Type", "application/json; charset=utf-8");
+        return new Response(JSON.stringify({ ok: true, ...outcome }), { status: 202, headers });
+      }
+      headers.set("Location", `/?oauth_signup=${encodeURIComponent(outcome.pendingToken)}`);
+      return new Response(null, { status: 302, headers });
+    } catch (err) {
+      const status = err instanceof OAuthSignupError ? err.status : 502;
+      return json({ error: err instanceof Error ? err.message : "OAuth callback failed." }, status, {
+        "Set-Cookie": clearOAuthStateCookie(isHttps),
+      });
+    }
+  }
+  if (path === "/api/v1/auth/oauth/pending" && method === "GET") {
+    const token = url.searchParams.get("token") || "";
+    const pending = getPendingOAuthSignup(db, token);
+    if (!pending) return json({ error: "OAuth signup link expired or not found." }, 404);
+    return json({ ok: true, pending });
+  }
+  if (path === "/api/v1/auth/oauth/complete" && method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as {
+      token?: string;
+      username?: string;
+      email?: string;
+      password?: string;
+    };
+    try {
+      const done = completeOAuthSignup(db, {
+        token: String(body.token || ""),
+        username: String(body.username || ""),
+        email: body.email ? String(body.email) : undefined,
+        password: String(body.password || ""),
+      });
+      return json(
+        { ok: true, user: done.user, provider: done.provider },
+        201,
+        { "Set-Cookie": buildSessionCookie(done.sessionToken, isHttps) }
+      );
+    } catch (err) {
+      const status = err instanceof OAuthSignupError ? err.status : 500;
+      return json({ error: err instanceof Error ? err.message : "Failed to complete OAuth signup." }, status);
+    }
   }
 
   return json({ error: `Unknown endpoint: ${method} ${path}` }, 404);

@@ -334,3 +334,82 @@ test("MSWiki integrates @dev-centr/graphwiki version-signed Config Digest export
     delete process.env.MSWIKI_API_TOKEN;
   }
 });
+
+test("MSWiki enforces enabledFormats on page saves and runs atomic OAuth signup", async () => {
+  const db = makeTestDb();
+  process.env.MSWIKI_API_TOKEN = "test-oauth-admin";
+  process.env.OAUTH_DEV_SIMULATION = "1";
+  try {
+    const authHeaders = { Authorization: "Bearer test-oauth-admin", "Content-Type": "application/json" };
+
+    // Alternate format rejected by default
+    const rejected = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/pages/WinSxS_and_Component_Store", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({ title: "WinSxS", content: "== Test ==", contentModel: "wikitext" }),
+      }),
+      { db }
+    );
+    assert.equal(rejected.status, 400);
+
+    // Enable wikitext via site config -> now succeeds
+    await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/site/config", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({ enabledFormats: ["markdown", "wikitext"] }),
+      }),
+      { db }
+    );
+    const allowed = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/pages/WinSxS_and_Component_Store", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({ title: "WinSxS", content: "== Test ==", contentModel: "wikitext" }),
+      }),
+      { db }
+    );
+    assert.equal(allowed.status, 200);
+    assert.equal((await allowed.json()).contentModel, "wikitext");
+
+    // Atomic OAuth signup: callback creates pending token ONLY (0 rows in users)
+    const startRes = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/auth/oauth/dev/start"),
+      { db }
+    );
+    assert.equal(startRes.status, 302);
+    const stateCookie = (startRes.headers.get("set-cookie") || "").split(";")[0];
+    const locUrl = new URL(startRes.headers.get("location"));
+    locUrl.searchParams.set("sub", "mswiki-oidc-1");
+    locUrl.searchParams.set("email", "ryan@userdata.cloud");
+
+    const cbRes = await handleApiRequest(
+      new Request(locUrl.toString(), { headers: { Cookie: stateCookie, Accept: "application/json" } }),
+      { db }
+    );
+    assert.equal(cbRes.status, 202);
+    const cbJson = await cbRes.json();
+    assert.equal(cbJson.status, "pending_signup");
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM users").get().c, 0);
+
+    // Complete atomically with username + password
+    const doneRes = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/auth/oauth/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: cbJson.pendingToken, username: "ryan_ms", password: "strongpassword123" }),
+      }),
+      { db }
+    );
+    assert.equal(doneRes.status, 201);
+    const done = await doneRes.json();
+    assert.equal(done.user.username, "ryan_ms");
+    assert.equal(done.user.role, "admin");
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM users").get().c, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM oauth_identities").get().c, 1);
+  } finally {
+    delete process.env.MSWIKI_API_TOKEN;
+    delete process.env.OAUTH_DEV_SIMULATION;
+  }
+});

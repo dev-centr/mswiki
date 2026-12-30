@@ -1,17 +1,26 @@
 import { Meta, Title } from "@solidjs/meta";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
+import type { DocumentFormat } from "@dev-centr/graphwiki/site-config";
 import { useAuth } from "~/components/AppShell";
+import { FederationAdminWorkbench } from "~/components/FederationAdminWorkbench";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import { Input, Textarea } from "~/components/ui/input";
-import { BellIcon, GlobeIcon, ShieldCheckIcon, TerminalIcon } from "~/components/ui/icons";
+import { Textarea } from "~/components/ui/input";
+import { GlobeIcon, ShieldCheckIcon, TerminalIcon } from "~/components/ui/icons";
 import { PipelineWorkbench } from "~/routes/Pipeline";
 
 type AdminTab = "setup" | "digest" | "pipeline" | "inbox";
 
+const FORMAT_OPTIONS: Array<{ value: DocumentFormat; label: string; hint: string }> = [
+  { value: "markdown", label: "Markdown", hint: "Default, clean for most readers" },
+  { value: "wikitext", label: "Wikitext", hint: "Classic wiki markup" },
+  { value: "asciidoc", label: "AsciiDoc", hint: "Technical docs markup" },
+  { value: "plaintext", label: "Plain Text", hint: "Unformatted text notes" },
+];
+
 export default function AdminPage() {
-  const { user, hasUsers, openAuthModal } = useAuth();
+  const { user, hasUsers, enabledFormats, refreshSiteConfig, openAuthModal } = useAuth();
   const [tab, setTab] = createSignal<AdminTab>("setup");
   const [overview, setOverview] = createSignal<any>(null);
   const [health, setHealth] = createSignal<any>(null);
@@ -22,6 +31,48 @@ export default function AdminPage() {
   const [exportedDigest, setExportedDigest] = createSignal("");
   const [importDigest, setImportDigest] = createSignal("");
   const [digestAnalysis, setDigestAnalysis] = createSignal<any>(null);
+  const [selectedFormats, setSelectedFormats] = createSignal<DocumentFormat[]>(enabledFormats());
+
+  createEffect(
+    () => enabledFormats(),
+    (fmts) => {
+      setSelectedFormats(fmts?.length ? fmts : ["markdown"]);
+    }
+  );
+
+  const toggleFormat = (fmt: DocumentFormat) => {
+    const cur = selectedFormats();
+    if (cur.includes(fmt)) {
+      if (cur.length <= 1) return;
+      setSelectedFormats(cur.filter((f) => f !== fmt));
+    } else {
+      setSelectedFormats([...cur, fmt]);
+    }
+  };
+
+  const saveFormats = async () => {
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch("/api/v1/site/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabledFormats: selectedFormats() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMsg({ kind: "err", text: data.error || "Could not update allowed document formats." });
+      } else {
+        await refreshSiteConfig();
+        setStatusMsg({
+          kind: "ok",
+          text: `Saved allowed document formats: ${selectedFormats().join(", ")}.`,
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const isAdmin = () => user()?.role === "admin";
 
@@ -346,6 +397,52 @@ export default function AdminPage() {
                 </div>
               </div>
             </Card>
+
+            <Card class="p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="space-y-0.5">
+                  <h2 class="text-lg font-semibold">Allowed Document Formats</h2>
+                  <p class="text-xs text-[var(--ink-secondary)]">
+                    Keep alternate formats disabled so editors are not overwhelmed. The format selector stays hidden unless 2 or more formats are enabled.
+                  </p>
+                </div>
+                <Badge variant="outline">
+                  {selectedFormats().length === 1 ? "Selector hidden" : `${selectedFormats().length} enabled`}
+                </Badge>
+              </div>
+              <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <For each={FORMAT_OPTIONS}>
+                  {(opt) => {
+                    const checked = () => selectedFormats().includes(opt.value);
+                    const locked = () => checked() && selectedFormats().length === 1;
+                    return (
+                      <label
+                        class={`flex items-start gap-2 rounded-[var(--radius-control)] border px-3 py-2 text-xs ${
+                          checked()
+                            ? "border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)]/50"
+                            : "border-[var(--border-subtle)] bg-[var(--surface-muted)]/40"
+                        } ${locked() ? "cursor-not-allowed opacity-80" : "cursor-pointer"}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked()}
+                          disabled={locked()}
+                          onChange={() => toggleFormat(opt.value)}
+                          class="mt-0.5"
+                        />
+                        <div>
+                          <div class="font-medium text-[var(--ink-primary)]">{opt.label}</div>
+                          <div class="text-[0.68rem] text-[var(--ink-muted)]">{opt.hint}</div>
+                        </div>
+                      </label>
+                    );
+                  }}
+                </For>
+              </div>
+              <Button size="sm" disabled={busy()} onClick={() => void saveFormats()}>
+                Save Format Settings
+              </Button>
+            </Card>
           </div>
         </Show>
 
@@ -437,71 +534,7 @@ export default function AdminPage() {
         </Show>
 
         <Show when={tab() === "inbox"}>
-          <div class="grid gap-6 lg:grid-cols-12">
-            <Card class="lg:col-span-6 p-5 space-y-4">
-              <div class="flex items-center justify-between gap-2">
-                <h2 class="text-lg font-semibold inline-flex items-center gap-2">
-                  <BellIcon class="h-4 w-4 text-[var(--accent-primary)]" />
-                  Notifications ({notifications().length})
-                </h2>
-                <Button variant="outline" size="sm" disabled={busy()} onClick={() => void sendTestNotification()}>
-                  Test alert
-                </Button>
-              </div>
-              <Show when={notifications().length > 0} fallback={<p class="text-xs text-[var(--ink-muted)]">No notifications yet.</p>}>
-                <div class="space-y-2.5 max-h-96 overflow-y-auto mswiki-scroll-clean">
-                  <For each={notifications()}>
-                    {(n) => (
-                      <div class="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3 space-y-1">
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="text-xs font-semibold text-[var(--ink-primary)]">{n.title}</span>
-                          <Badge variant={n.is_read ? "outline" : "undocumented"}>{n.is_read ? "Read" : "Unread"}</Badge>
-                        </div>
-                        <p class="text-xs text-[var(--ink-secondary)]">{n.body}</p>
-                        <div class="font-mono text-[0.68rem] text-[var(--ink-muted)]">{n.created_at}</div>
-                      </div>
-                    )}
-                  </For>
-                </div>
-              </Show>
-            </Card>
-
-            <Card class="lg:col-span-6 p-5 space-y-4">
-              <div class="flex items-center justify-between gap-2">
-                <h2 class="text-lg font-semibold inline-flex items-center gap-2">
-                  <GlobeIcon class="h-4 w-4 text-[var(--accent-verified)]" />
-                  Federation Handshakes ({handshakes().length})
-                </h2>
-                <a href="/federation" class="no-underline">
-                  <Button variant="outline" size="sm">
-                    Full manager
-                  </Button>
-                </a>
-              </div>
-              <Show when={handshakes().length > 0} fallback={<p class="text-xs text-[var(--ink-muted)]">No federation handshake requests yet.</p>}>
-                <div class="space-y-2.5">
-                  <For each={handshakes()}>
-                    {(hs) => (
-                      <div class="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="text-sm font-medium text-[var(--ink-primary)]">{hs.peer_name || hs.peer_url}</span>
-                          <Badge variant={hs.status === "approved" ? "verified" : hs.status === "pending_local" ? "undocumented" : "outline"}>
-                            {hs.status}
-                          </Badge>
-                        </div>
-                        <div class="font-mono text-[0.7rem] text-[var(--ink-muted)]">{hs.peer_url}</div>
-                        <Show when={hs.status === "pending_local"}>
-                          <Button variant="verified" size="sm" disabled={busy()} onClick={() => void approveHandshake(hs.handshake_id)}>
-                            Approve handshake
-                          </Button>
-                        </Show>
-                      </div>
-                    )}
-                  </For>
-                </div>
-              </Show>
-            </Card>
-          </div>
+          <FederationAdminWorkbench />
         </Show>
       </Show>
     </div>

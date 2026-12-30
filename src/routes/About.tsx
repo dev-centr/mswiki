@@ -2,83 +2,101 @@ import { Meta, Title } from "@solidjs/meta";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import {
-  FocusIcon,
-  GlobeIcon,
-  LayersIcon,
-  ShieldCheckIcon,
-  TerminalIcon,
-} from "~/components/ui/icons";
+import { EditIcon, FocusIcon, GlobeIcon, LayersIcon, SearchIcon, ShieldCheckIcon } from "~/components/ui/icons";
 
 export default function AboutPage() {
   return (
     <div class="mswiki-container py-10 sm:py-14 space-y-10">
-      <Title>How MSWiki Works — Architecture &amp; Protocol Details</Title>
+      <Title>How to use MSWiki</Title>
       <Meta
         name="description"
-        content="Deep-dive into MSWiki's multi-slice knowledge graph projections, build-scoped claim provenance, Wiki Federation Protocol v1.1, and deterministic seeding pipeline."
+        content="A quick reader and contributor guide to searching Windows and Microsoft ecosystem topics, switching views, reading build notes, and following cross-wiki links."
       />
 
       <div class="max-w-3xl space-y-3 border-b border-[var(--border-subtle)] pb-8">
         <div class="flex flex-wrap items-center gap-2">
           <Badge variant="outline">UNOFFICIAL</Badge>
-          <Badge variant="default">Architecture Notes</Badge>
+          <Badge variant="default">Reader Guide</Badge>
         </div>
         <h1 class="text-3xl font-bold tracking-tight sm:text-4xl text-[var(--ink-primary)]">
-          How MSWiki works
+          How to use MSWiki
         </h1>
         <p class="text-base leading-relaxed text-[var(--ink-secondary)]">
-          MSWiki replaces scattered forum threads and opaque KB pages with canonical entities, switchable{" "}
-          <strong>Abstraction vs. Implementation</strong> tree views, node-centric ego-graph navigation, and{" "}
-          <strong>build-scoped</strong> claim provenance.
+          MSWiki organizes Windows subsystems, cloud policies, and ecosystem internals as connected topics instead of
+          scattered forum threads. Search for what you need, switch views to see how parts relate, check OS build notes,
+          and follow links across related wikis.
         </p>
         <div class="flex flex-wrap gap-2 pt-2 text-xs">
+          <a href="#search" class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-1 text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] no-underline">
+            Searching
+          </a>
           <a href="#slices" class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-1 text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] no-underline">
-            Graph Slices
+            Switching Views
           </a>
           <a href="#provenance" class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-1 text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] no-underline">
-            Claim Provenance
+            Build Notes
           </a>
           <a href="#federation" class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-1 text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] no-underline">
-            Federation v1.1
+            Cross-Wiki Links
           </a>
-          <a href="#pipeline" class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-1 text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] no-underline">
-            Seeding Pipeline
+          <a href="#editing" class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-1 text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] no-underline">
+            Editing
           </a>
         </div>
       </div>
+
+      <section id="search" class="scroll-mt-20">
+        <Card class="p-6 sm:p-8 space-y-3">
+          <div class="eyebrow inline-flex items-center gap-1.5">
+            <SearchIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            Find Anything Fast
+          </div>
+          <h2 class="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">Search &amp; jump straight in</h2>
+          <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+            Use the homepage search bar or press{" "}
+            <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-1.5 py-0.5 text-xs">Ctrl K</kbd>{" "}
+            from any page to open quick search. Try searching by subsystem, policy, Registry path, or tool name such as{" "}
+            <code>WinSxS</code>, <code>ViVe</code>, <code>ADMX</code>, <code>Entra</code>, or <code>Phone Link</code>.
+          </p>
+        </Card>
+      </section>
 
       <section id="slices" class="scroll-mt-20">
         <Card class="p-6 sm:p-8 space-y-4">
           <div class="eyebrow inline-flex items-center gap-1.5">
             <LayersIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            Projection Rules &amp; Scope Tiers
+            Views &amp; Connections
           </div>
           <h2 class="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-            Multi-slice hierarchy projections
+            Switch views without duplicating pages
           </h2>
           <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Rather than duplicating articles across rigid folders, MSWiki stores one canonical graph of Windows, cloud,
-            policy, and tooling entities and projects it into focused tree views:
+            Every Microsoft concept or component has one canonical article, but you can browse the wiki from four
+            different angles:
           </p>
           <ul class="list-disc pl-5 space-y-2 text-sm text-[var(--ink-secondary)] max-w-3xl">
             <li>
-              <strong class="text-[var(--ink-primary)]">Entry-Point Tier 1 anchors:</strong> Only curated top-level
-              concepts appear at the root of a slice, keeping trees browsable instead of turning into a flat dump.
+              <strong class="text-[var(--ink-primary)]">Abstraction Slice:</strong> Start from high-level capabilities
+              and see which concrete Windows or cloud features implement them.
             </li>
             <li>
-              <strong class="text-[var(--ink-primary)]">Switchable slices:</strong> Switch between{" "}
-              <em>Abstraction</em> (conceptual capabilities), <em>Implementation</em> (OS subsystems, files, Registry,
-              services), <em>Cloud &amp; Interop</em> (Entra ID, Intune, Phone Link), and <em>Unofficial Sources</em>.
+              <strong class="text-[var(--ink-primary)]">Implementation Slice:</strong> Browse directly by OS subsystems,
+              services, Registry keys, and policy trees.
             </li>
             <li>
-              <strong class="text-[var(--ink-primary)]">Contextual edges stay quiet:</strong> Relationships like{" "}
-              <code>depends_on</code> and <code>conflicts_with</code> remain hidden in global trees so hierarchies stay
-              clean, then surface immediately when you focus a node or switch to the Dependency Lens in the ego-graph
-              explorer.
+              <strong class="text-[var(--ink-primary)]">Cloud &amp; Interop:</strong> Explore Entra ID, Intune,
+              Microsoft 365, WSL 2, Phone Link, and cross-platform tooling.
+            </li>
+            <li>
+              <strong class="text-[var(--ink-primary)]">Unofficial Sources:</strong> Jump straight to reverse-engineering
+              references, specs, and community repositories.
             </li>
           </ul>
-          <div class="pt-2">
+          <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+            Inside any article, the <strong>Ego-Graph Vantage</strong> panel on the right centers the map on that topic
+            so you can jump to related, dependent, or conflicting entries in one click.
+          </p>
+          <div class="pt-1">
             <a href="/explore" class="no-underline">
               <Button variant="outline" size="sm">
                 <FocusIcon class="h-3.5 w-3.5" /> Open Graph Explorer
@@ -89,33 +107,21 @@ export default function AboutPage() {
       </section>
 
       <section id="provenance" class="scroll-mt-20">
-        <Card class="p-6 sm:p-8 space-y-4">
+        <Card class="p-6 sm:p-8 space-y-3">
           <div class="eyebrow inline-flex items-center gap-1.5">
             <ShieldCheckIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
-            Verification &amp; Scope
+            Trust &amp; Applicability
           </div>
           <h2 class="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-            Build-scoped claim provenance
+            Read build-scoped notes &amp; verification badges
           </h2>
           <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Windows behavior shifts between Insider flights, LTSC baselines, and servicing updates. Instead of burying
-            caveats in forum replies, MSWiki attaches claims directly to entity pages with explicit metadata:
+            Windows behavior changes across Insider flights, servicing updates, and LTSC releases. Articles list short
+            build-scoped notes tagged with the exact OS build or service version plus badges showing whether a detail is{" "}
+            <Badge variant="verified">verified</Badge>, <Badge variant="outline">observed</Badge>, or{" "}
+            <Badge variant="undocumented">undocumented</Badge> — often with a PowerShell command you can run to verify
+            it yourself.
           </p>
-          <ul class="list-disc pl-5 space-y-2 text-sm text-[var(--ink-secondary)] max-w-3xl">
-            <li>
-              <strong class="text-[var(--ink-primary)]">Build / version scope:</strong> Every claim specifies the exact
-              OS build, channel, or cloud service scope where it was observed.
-            </li>
-            <li>
-              <strong class="text-[var(--ink-primary)]">Verification tiers:</strong> Badges distinguish verified claims,
-              author tiers, and undocumented behavior (such as ViVe feature IDs) so readers can judge confidence at a
-              glance.
-            </li>
-            <li>
-              <strong class="text-[var(--ink-primary)]">Reproducible checks:</strong> Individual article pages attach
-              runnable PowerShell or CLI snippets right alongside each claim so you can verify behavior locally.
-            </li>
-          </ul>
         </Card>
       </section>
 
@@ -123,72 +129,32 @@ export default function AboutPage() {
         <Card class="p-6 sm:p-8 space-y-4">
           <div class="eyebrow inline-flex items-center gap-1.5">
             <GlobeIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
-            Wiki Federation Protocol v1.1
+            Connected Wikis
           </div>
-          <h2 class="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-            Permissionless UUID maps &amp; mutual-approval partnerships
-          </h2>
+          <h2 class="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">Follow cross-wiki links</h2>
           <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Connect MSWiki with <code>antora-supplemental/antora-wiki</code> or any compatible independent wiki.
-            Federation separates zero-approval reading/linking from explicit trust partnerships:
+            Links marked with <code>↗</code> jump directly to matching articles on connected partner or community wikis.
+            Even if a page gets renamed on the other site, cross-wiki links stay pointed at the right destination.
           </p>
-          <ul class="list-disc pl-5 space-y-2 text-sm text-[var(--ink-secondary)] max-w-3xl">
-            <li>
-              <strong class="text-[var(--ink-primary)]">Permissionless UUID-map subscriptions:</strong> Any wiki can
-              subscribe one-way to another wiki&apos;s public UUID map (with <code>ETag</code> /{" "}
-              <code>304 Not Modified</code> caching) and author rename-safe <code>[[peer@uuid]]</code> links without
-              requiring upstream approval.
-            </li>
-            <li>
-              <strong class="text-[var(--ink-primary)]">Feeds &amp; WebSub webhooks:</strong> Track page renames and
-              core-model version bumps via Atom (<code>/feeds/uuid-map.atom</code>), RSS (
-              <code>/feeds/changes.rss</code>), per-page Atom feeds, or HMAC-signed WebSub webhooks.
-            </li>
-            <li>
-              <strong class="text-[var(--ink-primary)]">Scoped partner handshakes:</strong> Official partnerships and
-              badge-trust scopes require explicit admin sign-in approval and ship with a Zero-DNS admin notification
-              inbox plus optional webhook, relay, or SMTP-587 alerts.
-            </li>
-          </ul>
-          <div class="flex flex-wrap gap-2 pt-2">
+          <div class="pt-1">
             <a href="/federation" class="no-underline">
-              <Button variant="verified" size="sm">
-                Manage Federation Peers
-              </Button>
-            </a>
-            <a href="/.well-known/wiki-federation.json" target="_blank" class="no-underline">
-              <Button variant="outline" size="sm">
-                Inspect Descriptor JSON
-              </Button>
+              <Button variant="verified" size="sm">Browse Connected Wikis</Button>
             </a>
           </div>
         </Card>
       </section>
 
-      <section id="pipeline" class="scroll-mt-20">
-        <Card class="p-6 sm:p-8 space-y-4">
+      <section id="editing" class="scroll-mt-20">
+        <Card class="p-6 sm:p-8 space-y-3">
           <div class="eyebrow inline-flex items-center gap-1.5">
-            <TerminalIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            Deterministic Tree Seeding
+            <EditIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            Contribute
           </div>
-          <h2 class="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-            Sitemaps &amp; local dumps before LLMs
-          </h2>
+          <h2 class="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">Edit articles &amp; track history</h2>
           <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            MSWiki avoids hallucinated taxonomies by building the entity skeleton deterministically first — importing
-            ADMX XML policy trees, Registry keys, Windows services, and official documentation sitemaps.
-          </p>
-          <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Once the graph structure is grounded, drafts can be generated in bulk through the{" "}
-            <strong>Gemini Helium Batch API</strong> at 50% off standard pricing with local source grounding and full
-            cost estimation before submitting a job.
-          </p>
-          <p class="pt-2 text-xs text-[var(--ink-muted)]">
-            Site owners can run seeding tools and cost estimation from the{" "}
-            <a href="/admin" class="text-[var(--accent-primary)] hover:underline">
-              Admin Panel
-            </a>
-            .
+            Sign in with an account to edit articles using clean Markdown, add a short summary of your change, or log a
+            new build-scoped observation. Every revision is kept in the article&apos;s <strong>History</strong> tab so
+            anyone can review what changed and when.
           </p>
         </Card>
       </section>

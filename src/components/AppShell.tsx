@@ -17,12 +17,15 @@ import {
   SunIcon,
   TerminalIcon,
 } from "~/components/ui/icons";
+import type { DocumentFormat } from "@dev-centr/graphwiki/site-config";
 import type { AuthUser } from "~/lib/types";
 import { registerMsWikiWebMcp } from "~/lib/webmcp";
 
 interface AuthContextValue {
   user: () => AuthUser | null;
   hasUsers: () => boolean;
+  enabledFormats: () => DocumentFormat[];
+  refreshSiteConfig: () => Promise<void>;
   refreshAuth: () => Promise<void>;
   openAuthModal: (tab?: "login" | "register" | "reset") => void;
 }
@@ -42,6 +45,7 @@ export function AppShell(props: { children?: JSX.Element }) {
   const [dark, setDark] = createSignal(false);
   const [user, setUser] = createSignal<AuthUser | null>(null);
   const [hasUsers, setHasUsers] = createSignal(false);
+  const [enabledFormats, setEnabledFormats] = createSignal<DocumentFormat[]>(["markdown"]);
   const [unreadCount, setUnreadCount] = createSignal(0);
   const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string; prefix: string }>>([]);
 
@@ -51,13 +55,16 @@ export function AppShell(props: { children?: JSX.Element }) {
   const [searching, setSearching] = createSignal(false);
 
   const [authOpen, setAuthOpen] = createSignal(false);
-  const [authTab, setAuthTab] = createSignal<"login" | "register" | "reset">("login");
+  const [authTab, setAuthTab] = createSignal<"login" | "register" | "reset" | "oauth_complete">("login");
   const [username, setUsername] = createSignal("");
   const [email, setEmail] = createSignal("");
   const [password, setPassword] = createSignal("");
   const [resetIdentifier, setResetIdentifier] = createSignal("");
   const [resetToken, setResetToken] = createSignal("");
   const [resetNewPass, setResetNewPass] = createSignal("");
+  const [oauthProviders, setOauthProviders] = createSignal<Array<{ id: string; name: string }>>([]);
+  const [oauthPendingToken, setOauthPendingToken] = createSignal("");
+  const [oauthPendingInfo, setOauthPendingInfo] = createSignal<{ provider: string; email: string; displayName: string; suggestedUsername: string } | null>(null);
   const [authMessage, setAuthMessage] = createSignal<{ kind: "ok" | "err"; text: string } | null>(null);
 
   const navLinks = [
@@ -162,6 +169,62 @@ export function AppShell(props: { children?: JSX.Element }) {
     }
   };
 
+  const refreshSiteConfig = async () => {
+    try {
+      const res = await fetch("/api/v1/site/config");
+      if (!res.ok) return;
+      const data = await res.json();
+      const fmts = data?.config?.enabledFormats;
+      if (Array.isArray(fmts) && fmts.length > 0) {
+        setEnabledFormats(fmts as DocumentFormat[]);
+      }
+    } catch {
+      // ignore during SSR
+    }
+  };
+
+  const loadOAuthProviders = async () => {
+    try {
+      const res = await fetch("/api/v1/auth/oauth/providers");
+      if (res.ok) {
+        const data = await res.json();
+        setOauthProviders(Array.isArray(data.providers) ? data.providers : []);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const checkPendingOAuthSignup = async () => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("oauth_signup");
+    if (!token) return;
+    params.delete("oauth_signup");
+    const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", nextUrl);
+    try {
+      const res = await fetch(`/api/v1/auth/oauth/pending?token=${encodeURIComponent(token)}`);
+      if (!res.ok) {
+        setAuthMessage({ kind: "err", text: "OAuth signup link expired or was already used. Please try again." });
+        setAuthTab("login");
+        setAuthOpen(true);
+        return;
+      }
+      const data = await res.json();
+      setOauthPendingToken(token);
+      setOauthPendingInfo(data.pending);
+      setUsername(data.pending.suggestedUsername || "");
+      setEmail(data.pending.email || "");
+      setPassword("");
+      setAuthMessage(null);
+      setAuthTab("oauth_complete");
+      setAuthOpen(true);
+    } catch {
+      // ignore
+    }
+  };
+
   const loadRelatedWikis = async () => {
     try {
       const res = await fetch("/api/v1/federation/subscriptions?footer=1");
@@ -199,7 +262,10 @@ export function AppShell(props: { children?: JSX.Element }) {
         });
       }
       void refreshAuth();
+      void refreshSiteConfig();
       void loadRelatedWikis();
+      void loadOAuthProviders();
+      void checkPendingOAuthSignup();
       return () => {
         disposed = true;
         window.removeEventListener("keydown", onKey);
@@ -317,6 +383,31 @@ export function AppShell(props: { children?: JSX.Element }) {
     setResetToken("");
   };
 
+  const submitOAuthComplete = async (e: Event) => {
+    e.preventDefault();
+    setAuthMessage(null);
+    const res = await fetch("/api/v1/auth/oauth/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        token: oauthPendingToken(),
+        username: username(),
+        email: email(),
+        password: password(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setAuthMessage({ kind: "err", text: data.error || "Could not finish account setup." });
+      return;
+    }
+    setOauthPendingToken("");
+    setOauthPendingInfo(null);
+    setPassword("");
+    await refreshAuth();
+    setAuthOpen(false);
+  };
+
   const logout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" });
     await refreshAuth();
@@ -326,7 +417,7 @@ export function AppShell(props: { children?: JSX.Element }) {
   const hasActiveHidden = () => hiddenLinks().some((item) => item.match(location.pathname));
 
   return (
-    <AuthContext value={{ user, hasUsers, refreshAuth, openAuthModal }}>
+    <AuthContext value={{ user, hasUsers, enabledFormats, refreshSiteConfig, refreshAuth, openAuthModal }}>
       <div class="flex min-h-screen flex-col bg-[var(--surface-primary)] text-[var(--ink-primary)]">
         <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/92 backdrop-blur-md">
           <div ref={headerRowRef} class="mswiki-container relative flex h-14 items-center justify-between gap-3">
@@ -713,7 +804,7 @@ export function AppShell(props: { children?: JSX.Element }) {
                 </div>
 
                 {/* Fixed min-height holds outer dialog frame steady across tab switches */}
-                <div class="mt-4 min-h-[19.5rem]">
+                <div class="mt-4 min-h-[21rem]">
                   <Show when={authMessage()}>
                     {(msg) => (
                       <div
@@ -726,6 +817,51 @@ export function AppShell(props: { children?: JSX.Element }) {
                         {msg().text}
                       </div>
                     )}
+                  </Show>
+
+                  <Show when={authTab() === "oauth_complete"}>
+                    <form onSubmit={submitOAuthComplete} class="space-y-3">
+                      <div class="rounded-[var(--radius-control)] border border-[var(--accent-primary)]/30 bg-[var(--accent-primary-soft)] p-3 text-xs text-[var(--ink-secondary)]">
+                        <div class="font-semibold text-[var(--ink-primary)]">Finish setting up your account</div>
+                        <p class="mt-0.5">
+                          Verified via <strong>{oauthPendingInfo()?.provider || "OAuth"}</strong>. Your account is not
+                          created until you pick a username and local password below.
+                        </p>
+                      </div>
+                      <label class="block space-y-1">
+                        <span class="text-xs font-medium text-[var(--ink-secondary)]">Username</span>
+                        <Input required value={username()} onInput={(e) => setUsername(e.currentTarget.value)} autocomplete="username" />
+                      </label>
+                      <label class="block space-y-1">
+                        <span class="text-xs font-medium text-[var(--ink-secondary)]">Email</span>
+                        <Input type="email" required value={email()} onInput={(e) => setEmail(e.currentTarget.value)} autocomplete="email" />
+                      </label>
+                      <label class="block space-y-1">
+                        <span class="text-xs font-medium text-[var(--ink-secondary)]">Local Password (8+ characters)</span>
+                        <Input
+                          type="password"
+                          required
+                          minlength={8}
+                          value={password()}
+                          onInput={(e) => setPassword(e.currentTarget.value)}
+                          autocomplete="new-password"
+                        />
+                      </label>
+                      <div class="flex gap-2">
+                        <Button type="submit" class="flex-1">Create Account</Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setOauthPendingToken("");
+                            setOauthPendingInfo(null);
+                            setAuthTab("login");
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </form>
                   </Show>
 
                   <Show when={authTab() === "login"}>
@@ -756,6 +892,20 @@ export function AppShell(props: { children?: JSX.Element }) {
                         Forgot password? Reset it right here
                       </button>
                     </form>
+                    <Show when={oauthProviders().length > 0}>
+                      <div class="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                        <div class="text-[0.68rem] text-center text-[var(--ink-muted)]">Or continue with an identity provider</div>
+                        <div class="flex flex-col gap-1.5">
+                          <For each={oauthProviders()}>
+                            {(p) => (
+                              <a href={`/api/v1/auth/oauth/${encodeURIComponent(p.id)}/start`} class="no-underline">
+                                <Button type="button" variant="outline" size="sm" class="w-full">Continue with {p.name}</Button>
+                              </a>
+                            )}
+                          </For>
+                        </div>
+                      </div>
+                    </Show>
                   </Show>
 
                   <Show when={authTab() === "register"}>
@@ -783,6 +933,20 @@ export function AppShell(props: { children?: JSX.Element }) {
                         {hasUsers() ? "Create editor account" : "Create admin account"}
                       </Button>
                     </form>
+                    <Show when={oauthProviders().length > 0}>
+                      <div class="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                        <div class="text-[0.68rem] text-center text-[var(--ink-muted)]">New OAuth signups set a username &amp; local password atomically</div>
+                        <div class="flex flex-col gap-1.5">
+                          <For each={oauthProviders()}>
+                            {(p) => (
+                              <a href={`/api/v1/auth/oauth/${encodeURIComponent(p.id)}/start`} class="no-underline">
+                                <Button type="button" variant="outline" size="sm" class="w-full">Sign up with {p.name}</Button>
+                              </a>
+                            )}
+                          </For>
+                        </div>
+                      </div>
+                    </Show>
                   </Show>
 
                   <Show when={authTab() === "reset"}>

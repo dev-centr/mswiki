@@ -9,11 +9,19 @@ import { Button } from "~/components/ui/button";
 import { Card, Skeleton } from "~/components/ui/card";
 import { Input, Select, Textarea } from "~/components/ui/input";
 import { EditIcon, FocusIcon, LayersIcon, ShieldCheckIcon } from "~/components/ui/icons";
+import type { DocumentFormat } from "@dev-centr/graphwiki/site-config";
 import { badgeVariantForTier, type EgoEdgeItem, type EgoGraphResponse, type SliceTreeResponse } from "~/lib/types";
+
+const FORMAT_LABELS: Record<DocumentFormat, string> = {
+  markdown: "Markdown",
+  wikitext: "Wikitext",
+  asciidoc: "AsciiDoc",
+  plaintext: "Plain Text",
+};
 
 export default function ArticlePage() {
   const params = useParams();
-  const { user, openAuthModal } = useAuth();
+  const { user, enabledFormats, openAuthModal } = useAuth();
 
   const ssrArticle = createMemo(() => loadArticleServer(params.slug || "WinSxS_and_Component_Store"));
   const [loading, setLoading] = createSignal(false);
@@ -29,6 +37,7 @@ export default function ArticlePage() {
 
   // Edit form
   const [editBody, setEditBody] = createSignal("");
+  const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
   const [editSummary, setEditSummary] = createSignal("");
   const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
 
@@ -53,6 +62,9 @@ export default function ArticlePage() {
         const d = await res.json();
         setData(d);
         setEditBody(d.page.raw_content || "");
+        const fmts = enabledFormats();
+        const pageFmt = (d.page.content_model || fmts[0] || "markdown") as DocumentFormat;
+        setEditFormat(fmts.includes(pageFmt) ? pageFmt : (fmts[0] || "markdown"));
       }
       const hRes = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}/history`);
       if (hRes.ok) {
@@ -93,12 +105,15 @@ export default function ArticlePage() {
       return;
     }
     const slug = params.slug || "WinSxS_and_Component_Store";
+    const fmts = enabledFormats();
+    const chosenFormat = fmts.length > 1 && fmts.includes(editFormat()) ? editFormat() : (fmts[0] || "markdown");
     const res = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         title: data()?.page?.title || slug.replace(/_/g, " "),
         content: editBody(),
+        contentModel: chosenFormat,
         summary: editSummary() || "Web edit",
       }),
     });
@@ -418,6 +433,21 @@ export default function ArticlePage() {
                             Sign in to save edits. Markup supports Markdown headings, pipe tables, fenced code,{" "}
                             <code>[[Internal_Slug]]</code>, and federated <code>[[peer:Remote_Slug]]</code> links.
                           </p>
+                        </Show>
+                        <Show when={enabledFormats().length > 1}>
+                          <label class="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                            <span class="font-medium shrink-0">Document Format</span>
+                            <Select
+                              value={editFormat()}
+                              onChange={(e) => setEditFormat(e.currentTarget.value as DocumentFormat)}
+                              class="w-44 h-8 text-xs"
+                              aria-label="Document format"
+                            >
+                              <For each={enabledFormats()}>
+                                {(fmt) => <option value={fmt}>{FORMAT_LABELS[fmt]}</option>}
+                              </For>
+                            </Select>
+                          </label>
                         </Show>
                         <Textarea
                           class="font-mono text-xs min-h-[22rem]"
