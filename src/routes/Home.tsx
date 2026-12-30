@@ -215,69 +215,86 @@ export default function Home() {
       </section>
 
       <section class="mswiki-container py-10 space-y-10">
-        {/* Article of the Day — solo in its row, 1:2.73 ratio, delayed wipe reveal */}
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <div class="eyebrow">Article of the Day</div>
-            <Show when={articleOfTheDay()?.featured_date}>
-              {(d) => (
-                <Badge variant="outline" class="font-mono text-[0.65rem]">
-                  {d()}
-                </Badge>
-              )}
-            </Show>
-          </div>
+        {/* Article of the Day — centered, distinct 3-zone editorial card with sharp faded article preview */}
+        <div class="mx-auto w-full max-w-3xl">
+          <Card class="overflow-hidden border-[var(--border-strong)] shadow-[var(--shadow-card)]">
+            {/* Top card chrome bar: eyebrow inside card */}
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]/65 px-5 py-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="eyebrow">Article of the Day</div>
+                <Show when={articleOfTheDay()?.featured_date}>
+                  {(d) => (
+                    <Badge variant="outline" class="font-mono text-[0.65rem]">
+                      {d()}
+                    </Badge>
+                  )}
+                </Show>
+              </div>
+              <Show when={(articleOfTheDay()?.categories || [])[0]}>
+                {(cat) => <Badge variant="default">{cat()}</Badge>}
+              </Show>
+            </div>
 
-          <div class="w-full lg:w-[calc(50%-0.5rem)] max-w-[42rem]">
-            <Card class="relative overflow-hidden min-h-[13.5rem] sm:aspect-[2.73/1] flex flex-col justify-between">
+            {/* Sharp-edged rectangular article preview rendered with real article styling + bottom fade */}
+            <div class="relative h-[16.5rem] sm:h-[18rem] rounded-none overflow-hidden bg-[var(--surface-elevated)]">
               <Show when={articleOfTheDay()}>
                 {(item) => (
-                  <a
-                    href={`/wiki/${encodeURIComponent(item().slug)}`}
-                    class="no-underline group flex h-full w-full flex-col justify-between p-6"
-                  >
-                    <div class="space-y-2.5">
-                      <Show when={(item().categories || [])[0]}>
-                        {(cat) => <Badge variant="default">{cat()}</Badge>}
-                      </Show>
-                      <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
-                        {item().title}
-                      </h2>
-                      <p class="line-clamp-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  <div class="mswiki-aotd-snippet-fade pointer-events-none select-none h-full px-6 py-5 sm:px-8 sm:py-6">
+                    <h2 class="text-2xl sm:text-[1.65rem] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+                      {item().title}
+                    </h2>
+                    <Show when={item().summary}>
+                      <p class="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
                         {item().summary}
                       </p>
-                    </div>
-                    <div class="pt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-primary)]">
-                      Read article <ArrowRightIcon class="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                    </div>
-                  </a>
+                    </Show>
+                    <div class="my-3.5 border-t border-[var(--border-subtle)]" />
+                    <div
+                      class="wiki-prose text-[0.9rem] leading-relaxed [&_h2:first-child]:mt-0 [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:pb-1 [&_h2]:text-base [&_h3]:mt-2.5 [&_h3]:mb-1 [&_h3]:text-sm"
+                      innerHTML={item().rendered_html || ""}
+                    />
+                  </div>
                 )}
               </Show>
 
-              {/* Delayed wipe-away reveal curtain with cutesy teaser */}
+              {/* Delayed wipe-away reveal curtain with cutesy teaser inside sharp preview rect */}
               <div
                 aria-hidden={aotdWiped() ? "true" : "false"}
-                class={`mswiki-aotd-curtain absolute inset-0 z-10 flex flex-col justify-between bg-[var(--surface-elevated)] p-6 ${
+                class={`mswiki-aotd-curtain rounded-none absolute inset-0 z-10 flex flex-col justify-center gap-3 bg-[var(--surface-elevated)] px-6 py-5 sm:px-8 ${
                   aotdWiped() ? "mswiki-aotd-curtain-wiped" : ""
                 }`}
               >
-                <div class="space-y-3">
-                  <Skeleton class="h-5 w-20 rounded-full" />
-                  <p
-                    class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--ink-secondary)]"
-                    style={{ "font-family": "var(--font-display)" }}
-                  >
-                    Oh, what will it be today?
-                  </p>
-                  <div class="space-y-2 pt-0.5">
-                    <Skeleton class="h-3.5 w-11/12" />
-                    <Skeleton class="h-3.5 w-4/5" />
-                  </div>
+                <p
+                  class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-secondary)]"
+                  style={{ "font-family": "var(--font-display)" }}
+                >
+                  Oh, what will it be today?
+                </p>
+                <div class="space-y-2.5 max-w-xl">
+                  <Skeleton class="h-3.5 w-11/12" />
+                  <Skeleton class="h-3.5 w-4/5" />
+                  <Skeleton class="h-3.5 w-3/4" />
                 </div>
-                <Skeleton class="h-4 w-28" />
               </div>
-            </Card>
-          </div>
+            </div>
+
+            {/* Bottom card footer bar: back in card styling with Read article button */}
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--surface-muted)]/55 px-5 py-3.5">
+              <span class="text-xs text-[var(--ink-muted)]">Daily spotlight &middot; updates automatically</span>
+              <Show
+                when={articleOfTheDay()}
+                fallback={<Skeleton class="h-8 w-28" />}
+              >
+                {(item) => (
+                  <a href={`/wiki/${encodeURIComponent(item().slug)}`} class="no-underline">
+                    <Button size="sm">
+                      Read article <ArrowRightIcon class="h-4 w-4" />
+                    </Button>
+                  </a>
+                )}
+              </Show>
+            </div>
+          </Card>
         </div>
 
         {/* Other Entries */}
