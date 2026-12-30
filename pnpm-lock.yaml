@@ -10,7 +10,7 @@ importers:
     dependencies:
       '@dev-centr/graphwiki':
         specifier: github:dev-centr/graphwiki
-        version: https://codeload.github.com/dev-centr/graphwiki/tar.gz/2ac41eaa21da96d30f7012a0ed7d0470c3250f18(@hci-nerdz/cult-ui-solid@https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/f83c0741e6ef37619e83befb36d028f50ec75c2c(@kobalte/core@2.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))
+        version: https://codeload.github.com/dev-centr/graphwiki/tar.gz/f11be9f78401be7b7ec9d63ba77b1d6aee2ee03a(@hci-nerdz/cult-ui-solid@https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/f83c0741e6ef37619e83befb36d028f50ec75c2c(@kobalte/core@2.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))
       '@fontsource-variable/plus-jakarta-sans':
         specifier: ^5.2.8
         version: 5.3.1
@@ -41,6 +41,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      lottie-web:
+        specifier: ^5.13.0
+        version: 5.13.0
       solid-js:
         specifier: ^2.0.6
         version: 2.0.6
@@ -160,8 +163,8 @@ packages:
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
 
-  '@dev-centr/graphwiki@https://codeload.github.com/dev-centr/graphwiki/tar.gz/2ac41eaa21da96d30f7012a0ed7d0470c3250f18':
-    resolution: {gitHosted: true, integrity: sha512-3DBVKM0mc9f17qxcpMIZeFB4/MzpetRr+NIPcG4sDmp+VK0lfw5aOCUQPNqiLvjf8pfjIX/6tLvm8/fdRCevMA==, tarball: https://codeload.github.com/dev-centr/graphwiki/tar.gz/2ac41eaa21da96d30f7012a0ed7d0470c3250f18}
+  '@dev-centr/graphwiki@https://codeload.github.com/dev-centr/graphwiki/tar.gz/f11be9f78401be7b7ec9d63ba77b1d6aee2ee03a':
+    resolution: {gitHosted: true, integrity: sha512-22VeVETVpA8366Ek2LLqrjLdANLiZybipCM2SYCE78ZER4mgkgilbhYB+VF4XFpO6gxj8+YyGvFJXyGPApNbuw==, tarball: https://codeload.github.com/dev-centr/graphwiki/tar.gz/f11be9f78401be7b7ec9d63ba77b1d6aee2ee03a}
     version: 0.1.0
     engines: {node: '>=24'}
     peerDependencies:
@@ -851,6 +854,9 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
+  lottie-web@5.13.0:
+    resolution: {integrity: sha512-+gfBXl6sxXMPe8tKQm7qzLnUy5DUPJPKIyRHwtpCpyUEYjHYRJC/5gjUvdkuO2c3JllrPtHXH5UJJK8LRYl5yQ==}
+
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
@@ -1126,7 +1132,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
 
-  '@dev-centr/graphwiki@https://codeload.github.com/dev-centr/graphwiki/tar.gz/2ac41eaa21da96d30f7012a0ed7d0470c3250f18(@hci-nerdz/cult-ui-solid@https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/f83c0741e6ef37619e83befb36d028f50ec75c2c(@kobalte/core@2.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))':
+  '@dev-centr/graphwiki@https://codeload.github.com/dev-centr/graphwiki/tar.gz/f11be9f78401be7b7ec9d63ba77b1d6aee2ee03a(@hci-nerdz/cult-ui-solid@https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/f83c0741e6ef37619e83befb36d028f50ec75c2c(@kobalte/core@2.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))':
     dependencies:
       '@fontsource-variable/plus-jakarta-sans': 5.3.1
       '@fontsource/ibm-plex-mono': 5.3.2
@@ -1137,6 +1143,7 @@ snapshots:
       '@solidjs/web': 2.0.6(solid-js@2.0.6)
       class-variance-authority: 0.7.1
       clsx: 2.1.1
+      lottie-web: 5.13.0
       solid-js: 2.0.6
       tailwind-merge: 3.7.3
     optionalDependencies:
@@ -1716,6 +1723,8 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
+
+  lottie-web@5.13.0: {}
 
   lru-cache@5.1.1:
     dependencies:

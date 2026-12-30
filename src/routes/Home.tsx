@@ -1,5 +1,6 @@
 import { Meta, Script, Title } from "@solidjs/meta";
 import { useNavigate } from "@solidjs/router";
+import { AotdRevealCurtain } from "@dev-centr/graphwiki/aotd-curtain";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { loadOverviewServer } from "~/server/loaders";
 import {
@@ -94,12 +95,15 @@ export default function Home() {
       setAotdWiped(true);
       return;
     }
+    if (new URLSearchParams(window.location.search).get("preview_aotd_curtain") === "1") {
+      return;
+    }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (reduced) {
       setAotdWiped(true);
       return;
     }
-    window.setTimeout(() => setAotdWiped(true), 650);
+    window.setTimeout(() => setAotdWiped(true), 1450);
   };
 
   onSettled(() => {
@@ -273,25 +277,8 @@ export default function Home() {
                 )}
               </Show>
 
-              {/* Delayed wipe-away reveal curtain with cutesy teaser inside sharp preview rect */}
-              <div
-                aria-hidden={aotdWiped() ? "true" : "false"}
-                class={`mswiki-aotd-curtain rounded-none absolute inset-0 z-10 flex flex-col justify-center gap-3 bg-[var(--surface-primary)] px-6 py-5 sm:px-8 ${
-                  aotdWiped() ? "mswiki-aotd-curtain-wiped" : ""
-                }`}
-              >
-                <p
-                  class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-secondary)]"
-                  style={{ "font-family": "var(--font-display)" }}
-                >
-                  Oh, what will it be today?
-                </p>
-                <div class="space-y-2.5 max-w-xl">
-                  <Skeleton class="h-3.5 w-11/12" />
-                  <Skeleton class="h-3.5 w-4/5" />
-                  <Skeleton class="h-3.5 w-3/4" />
-                </div>
-              </div>
+              {/* Playful caveman-searching-documents Lottie reveal curtain */}
+              <AotdRevealCurtain wiped={aotdWiped()} />
             </div>
 
             {/* Bottom card footer bar: Featured date + Read article button */}
