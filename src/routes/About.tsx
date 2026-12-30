@@ -3,7 +3,6 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import {
-  ArrowRightIcon,
   FocusIcon,
   GlobeIcon,
   LayersIcon,
@@ -184,13 +183,13 @@ export default function AboutPage() {
             <strong>Gemini Helium Batch API</strong> at 50% off standard pricing with local source grounding and full
             cost estimation before submitting a job.
           </p>
-          <div class="pt-2">
-            <a href="/pipeline" class="no-underline">
-              <Button variant="secondary" size="sm">
-                Open Pipeline &amp; Cost Estimator <ArrowRightIcon class="h-3.5 w-3.5" />
-              </Button>
+          <p class="pt-2 text-xs text-[var(--ink-muted)]">
+            Site owners can run seeding tools and cost estimation from the{" "}
+            <a href="/admin" class="text-[var(--accent-primary)] hover:underline">
+              Admin Panel
             </a>
-          </div>
+            .
+          </p>
         </Card>
       </section>
     </div>

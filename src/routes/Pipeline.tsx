@@ -1,7 +1,9 @@
 import { Meta, Title } from "@solidjs/meta";
-import { createMemo, createSignal, For } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { CodeBlock, HaloBadge } from "@hci-nerdz/cult-ui-solid";
+import { useAuth } from "~/components/AppShell";
 import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Input, Select } from "~/components/ui/input";
 import { TerminalIcon } from "~/components/ui/icons";
@@ -18,7 +20,7 @@ const SOURCES = [
   { name: "Stack Exchange Offline Dump", kind: "Buried Edge-Case Q&A", method: "Offline XML tag filter", url: "https://archive.org/details/stackexchange" },
 ];
 
-export default function PipelinePage() {
+export function PipelineWorkbench() {
   const [pageCount, setPageCount] = createSignal(250);
   const [mode, setMode] = createSignal<"classify" | "draft">("draft");
   const [avgInputTokens, setAvgInputTokens] = createSignal(2800);
@@ -34,19 +36,13 @@ export default function PipelinePage() {
   });
 
   return (
-    <div class="mswiki-container py-8 space-y-8">
-      <Title>Seeding &amp; Gemini Helium Batch Pipeline — MSWiki</Title>
-      <Meta
-        name="description"
-        content="Deterministic article tree seeding from ADMX, Registry, services, and sitemaps paired with locally grounded Gemini Helium Batch API generation."
-      />
-
+    <div class="space-y-8">
       <div class="space-y-2 border-b border-[var(--border-subtle)] pb-5">
         <div class="eyebrow inline-flex items-center gap-1.5">
           <TerminalIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
           Cost-Controlled Ingestion
         </div>
-        <h1 class="text-3xl font-bold tracking-tight">Deterministic Seeding &amp; Helium Batch Pipeline</h1>
+        <h2 class="text-2xl font-bold tracking-tight">Deterministic Seeding &amp; Helium Batch Pipeline</h2>
         <p class="max-w-3xl text-sm text-[var(--ink-secondary)]">
           Instead of recursively probing an LLM connectome (which spirals out of control with no stopping boundary),
           MSWiki seeds the tree deterministically from real OS artifacts and sitemaps first — then uses{" "}
@@ -176,6 +172,56 @@ export default function PipelinePage() {
           </table>
         </div>
       </Card>
+    </div>
+  );
+}
+
+export default function PipelinePage() {
+  const { user, hasUsers, openAuthModal } = useAuth();
+  const isAdmin = () => user()?.role === "admin";
+
+  return (
+    <div class="mswiki-container py-8 space-y-6">
+      <Title>Seeding &amp; Gemini Helium Batch Pipeline — MSWiki</Title>
+      <Meta
+        name="description"
+        content="Owner-only deterministic article tree seeding and Gemini Helium Batch API ingestion workbench."
+      />
+
+      <Show
+        when={isAdmin()}
+        fallback={
+          <Card class="mx-auto max-w-xl p-6 sm:p-8 space-y-4">
+            <div class="eyebrow inline-flex items-center gap-1.5">
+              <TerminalIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              Owner Tool
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight">Administrator sign-in required</h1>
+            <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+              The seeding pipeline and Gemini Helium Batch cost estimator are site-owner operations housed inside the
+              Admin Panel. Readers can browse how seeding works on the overview page.
+            </p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <Button size="sm" onClick={() => openAuthModal(hasUsers() ? "login" : "register")}>
+                {hasUsers() ? "Sign in" : "Create admin account"}
+              </Button>
+              <a href="/about#pipeline" class="no-underline">
+                <Button variant="outline" size="sm">
+                  How seeding works
+                </Button>
+              </a>
+            </div>
+          </Card>
+        }
+      >
+        <div class="flex items-center justify-between gap-3">
+          <a href="/admin" class="text-xs font-medium text-[var(--accent-primary)] hover:underline no-underline">
+            ← Back to Admin Panel
+          </a>
+          <Badge variant="verified">Admin</Badge>
+        </div>
+        <PipelineWorkbench />
+      </Show>
     </div>
   );
 }

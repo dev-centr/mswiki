@@ -62,10 +62,9 @@ export function AppShell(props: { children?: JSX.Element }) {
 
   const navLinks = [
     { href: "/", label: "Compendium", match: (p: string) => p === "/" || p.startsWith("/wiki/") },
-    { href: "/about", label: "How it works", match: (p: string) => p.startsWith("/about") },
     { href: "/explore", label: "Graph Explorer", icon: GraphIcon, match: (p: string) => p.startsWith("/explore") },
     { href: "/federation", label: "Federation", icon: GlobeIcon, match: (p: string) => p.startsWith("/federation") },
-    { href: "/pipeline", label: "Seed Pipeline", icon: TerminalIcon, match: (p: string) => p.startsWith("/pipeline") },
+    { href: "/about", label: "How it works", match: (p: string) => p.startsWith("/about") },
   ];
 
   const [visibleCount, setVisibleCount] = createSignal(navLinks.length);
@@ -424,7 +423,19 @@ export function AppShell(props: { children?: JSX.Element }) {
               <div ref={rightOtherRef} class="flex shrink-0 items-center gap-2">
                 <Show when={user()?.role === "admin"}>
                   <a
-                    href="/federation"
+                    href="/admin"
+                    class={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-xs font-medium no-underline transition-colors ${
+                      location.pathname.startsWith("/admin") || location.pathname.startsWith("/pipeline")
+                        ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
+                    }`}
+                    title="Open owner & admin console"
+                  >
+                    <TerminalIcon class="h-3.5 w-3.5 shrink-0" />
+                    <span class="hidden sm:inline">Admin</span>
+                  </a>
+                  <a
+                    href="/admin?tab=inbox"
                     class="relative inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
                     title="Admin notification inbox"
                   >

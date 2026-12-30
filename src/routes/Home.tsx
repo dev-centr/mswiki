@@ -4,7 +4,6 @@ import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { loadOverviewServer } from "~/server/loaders";
 import {
   DirectionAwareTabs,
-  HaloBadge,
   NeumorphEyebrow,
   RollingNumber,
   TextureCard,
@@ -21,9 +20,8 @@ import {
   GlobeIcon,
   LayersIcon,
   SearchIcon,
-  ShieldCheckIcon,
 } from "~/components/ui/icons";
-import { badgeVariantForTier, type SliceTreeNode, type SliceTreeResponse } from "~/lib/types";
+import type { SliceTreeNode, SliceTreeResponse } from "~/lib/types";
 
 function TreeList(props: { nodes: SliceTreeNode[]; depth?: number }) {
   const depth = () => props.depth ?? 0;
@@ -156,14 +154,12 @@ export default function Home() {
             <div class="lg:col-span-8 space-y-5">
               <div class="flex flex-wrap items-center gap-2.5">
                 <NeumorphEyebrow intent="secondary">UNOFFICIAL</NeumorphEyebrow>
-                <HaloBadge>Graph-powered wiki</HaloBadge>
               </div>
               <h1 class="text-3xl font-bold tracking-tight sm:text-5xl text-[var(--ink-primary)] leading-[1.08]">
                 The Microsoft ecosystem, mapped.
               </h1>
               <p class="max-w-xl text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
-                Windows subsystems, cloud policies, and undocumented internals — one knowledge graph with switchable
-                views.
+                Windows subsystems, cloud policies, and undocumented internals — an unofficial, graph-powered wiki.
               </p>
 
               <div class="space-y-2.5">
@@ -273,130 +269,62 @@ export default function Home() {
         </Card>
       </section>
 
-      {/* Asymmetric Ledger: Featured Entries + Compact Provenance Feed */}
-      <section class="mswiki-container py-4">
-        <div class="grid gap-8 lg:grid-cols-12">
-          <div class="lg:col-span-7 space-y-4">
-            <div class="eyebrow">Featured Entries</div>
-            <div class="grid gap-4 sm:grid-cols-2">
-              <For each={(effectiveOverview()?.featured ?? []).slice(0, 4)}>
-                {(item: any) => (
-                  <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
-                    <TextureCard class="h-full transition-transform duration-150 group-hover:-translate-y-0.5">
-                      <TextureCardHeader>
-                        <Show when={(item.categories || [])[0]}>
-                          {(cat) => (
-                            <div class="mb-1.5">
-                              <Badge variant="outline">{cat()}</Badge>
-                            </div>
-                          )}
-                        </Show>
-                        <TextureCardTitle class="group-hover:text-[var(--accent-primary)] transition-colors">
-                          {item.title}
-                        </TextureCardTitle>
-                      </TextureCardHeader>
-                      <TextureCardContent class="pt-0">
-                        <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
-                      </TextureCardContent>
-                    </TextureCard>
-                  </a>
-                )}
-              </For>
-            </div>
-          </div>
-
-          <div class="lg:col-span-5 space-y-4">
-            <div class="flex items-center justify-between gap-2">
-              <div class="eyebrow inline-flex items-center gap-1.5">
-                <ShieldCheckIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
-                Recent Build Claims
-              </div>
-              <a href="/about#provenance" class="text-xs text-[var(--accent-primary)] hover:underline">
-                About provenance
+      {/* Featured Entries (Full Width — reader-focused) */}
+      <section class="mswiki-container py-4 space-y-4">
+        <div class="eyebrow">Featured Entries</div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <For each={(effectiveOverview()?.featured ?? []).slice(0, 4)}>
+            {(item: any) => (
+              <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
+                <TextureCard class="h-full transition-transform duration-150 group-hover:-translate-y-0.5">
+                  <TextureCardHeader>
+                    <Show when={(item.categories || [])[0]}>
+                      {(cat) => (
+                        <div class="mb-1.5">
+                          <Badge variant="outline">{cat()}</Badge>
+                        </div>
+                      )}
+                    </Show>
+                    <TextureCardTitle class="group-hover:text-[var(--accent-primary)] transition-colors">
+                      {item.title}
+                    </TextureCardTitle>
+                  </TextureCardHeader>
+                  <TextureCardContent class="pt-0">
+                    <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
+                  </TextureCardContent>
+                </TextureCard>
               </a>
-            </div>
-            <div class="space-y-3">
-              <For each={effectiveOverview()?.recentClaims ?? []}>
-                {(claim: any) => (
-                  <Card class="p-4 space-y-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <Badge variant={badgeVariantForTier(claim.verification_status)}>
-                        {claim.verification_status}
-                      </Badge>
-                      <span class="font-mono text-[0.7rem] text-[var(--ink-muted)]">{claim.scope_label || claim.scope_key}</span>
-                    </div>
-                    <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-primary)]">{claim.claim_summary}</p>
-                    <div class="flex items-center justify-between text-[0.72rem] text-[var(--ink-muted)]">
-                      <span>
-                        <strong class="text-[var(--ink-secondary)]">{claim.author_name}</strong> ({claim.author_tier})
-                      </span>
-                      <Show when={claim.page_slug}>
-                        <a href={`/wiki/${encodeURIComponent(claim.page_slug)}`} class="text-[var(--accent-primary)] hover:underline">
-                          View entry
-                        </a>
-                      </Show>
-                    </div>
-                  </Card>
-                )}
-              </For>
-            </div>
-          </div>
+            )}
+          </For>
         </div>
       </section>
 
-      {/* Federation + Seeding Pipeline Highlight */}
+      {/* Wiki Federation Discovery Banner */}
       <section class="mswiki-container py-10">
-        <div class="grid gap-6 lg:grid-cols-12">
-          <div class="lg:col-span-7">
-            <QuadBeamCard class="h-full" innerClass="flex flex-col justify-between gap-4">
-              <div class="space-y-2">
-                <div class="eyebrow inline-flex items-center gap-1.5">
-                  <GlobeIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
-                  Wiki Federation Protocol
-                </div>
-                <h2 class="text-xl font-bold tracking-tight">Cross-link across independent wikis</h2>
-                <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  Subscribe to peer UUID maps or pair with partner wikis—links stay intact even when pages move.
-                </p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <a href="/federation" class="no-underline">
-                  <Button variant="verified" size="sm">
-                    Manage Peers
-                  </Button>
-                </a>
-                <a href="/about#federation" class="no-underline">
-                  <Button variant="outline" size="sm">
-                    Protocol Details
-                  </Button>
-                </a>
-              </div>
-            </QuadBeamCard>
+        <QuadBeamCard innerClass="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="space-y-1.5 max-w-2xl">
+            <div class="eyebrow inline-flex items-center gap-1.5">
+              <GlobeIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
+              Wiki Federation Protocol
+            </div>
+            <h2 class="text-xl font-bold tracking-tight">Cross-link across independent wikis</h2>
+            <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+              Follow related community wikis with rename-safe links that stay intact even when articles move.
+            </p>
           </div>
-          <div class="lg:col-span-5">
-            <Card class="p-6 h-full flex flex-col justify-between gap-4">
-              <div class="space-y-2">
-                <div class="eyebrow">Seeding Pipeline</div>
-                <h2 class="text-xl font-bold tracking-tight">Structured seeds, grounded drafts</h2>
-                <p class="text-sm text-[var(--ink-secondary)]">
-                  Build trees from ADMX, Registry, and sitemaps before batch-drafting articles.
-                </p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <a href="/pipeline" class="no-underline">
-                  <Button variant="secondary" size="sm">
-                    Open Pipeline <ArrowRightIcon class="h-3.5 w-3.5" />
-                  </Button>
-                </a>
-                <a href="/about#pipeline" class="no-underline">
-                  <Button variant="outline" size="sm">
-                    Pipeline Details
-                  </Button>
-                </a>
-              </div>
-            </Card>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <a href="/federation" class="no-underline">
+              <Button variant="verified" size="sm">
+                Explore Federation
+              </Button>
+            </a>
+            <a href="/about#federation" class="no-underline">
+              <Button variant="outline" size="sm">
+                How it works
+              </Button>
+            </a>
           </div>
-        </div>
+        </QuadBeamCard>
       </section>
     </div>
   );
