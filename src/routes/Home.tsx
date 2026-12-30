@@ -314,7 +314,7 @@ export default function Home() {
               fallback={
                 <For each={[0, 1, 2, 3]}>
                   {() => (
-                    <TextureCard class="h-full min-h-[9.75rem]">
+                    <TextureCard class="mswiki-card-fill h-full min-h-[9.75rem]">
                       <TextureCardHeader>
                         <Skeleton class="h-[22px] w-24 mb-1.5 rounded-full" />
                         <div class="min-h-[1.5rem] flex items-center">
@@ -334,8 +334,8 @@ export default function Home() {
             >
               <For each={otherEntries()}>
                 {(item: any) => (
-                  <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
-                    <TextureCard class="h-full min-h-[9.75rem] transition-transform duration-150 group-hover:-translate-y-0.5">
+                  <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block h-full group">
+                    <TextureCard class="mswiki-card-fill h-full min-h-[9.75rem] transition-transform duration-150 group-hover:-translate-y-0.5">
                       <TextureCardHeader>
                         <Show when={(item.categories || [])[0]}>
                           {(cat) => (

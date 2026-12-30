@@ -134,9 +134,9 @@ export default function ExplorePage() {
         <p class="max-w-3xl text-sm text-[var(--ink-secondary)]">
           Pick a view below and select any article to see everything it connects to.
         </p>
-        <div class="mswiki-scroll-clean pt-2 w-full overflow-x-auto overflow-y-hidden py-1">
+        <div class="mswiki-scroll-clean pt-2 w-full max-w-full overflow-x-auto md:overflow-visible px-1.5 py-1.5">
           <HaloSegmented
-            class="w-full min-w-[34rem]"
+            class="w-full min-w-[34rem] md:min-w-0"
             ariaLabel="Browsing view"
             value={sliceSlug()}
             onValueChange={(v) => void loadSlice(v)}
