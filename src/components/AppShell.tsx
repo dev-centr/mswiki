@@ -69,7 +69,7 @@ export function AppShell(props: { children?: JSX.Element }) {
 
   const navLinks = [
     { href: "/", label: "Compendium", match: (p: string) => p === "/" || p.startsWith("/wiki/") },
-    { href: "/explore", label: "Graph Explorer", icon: GraphIcon, match: (p: string) => p.startsWith("/explore") },
+    { href: "/explore", label: "Article Explorer", icon: GraphIcon, match: (p: string) => p.startsWith("/explore") },
     { href: "/federation", label: "Federation", icon: GlobeIcon, match: (p: string) => p.startsWith("/federation") },
     { href: "/about", label: "How it works", match: (p: string) => p.startsWith("/about") },
   ];

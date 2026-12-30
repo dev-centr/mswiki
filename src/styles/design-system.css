@@ -34,6 +34,11 @@
   --border-subtle: #e0e0e0;
   --border-strong: #c7c7c7;
 
+  /* --- Content-slot loading placeholders (surface-relative) --- */
+  --skel-base: color-mix(in srgb, var(--ink-primary) 8%, var(--surface-elevated));
+  --skel-base-strong: color-mix(in srgb, var(--ink-primary) 14%, var(--surface-elevated));
+  --skel-sheen: color-mix(in srgb, var(--surface-elevated) 55%, transparent);
+
   /* --- Semantic Accents (Light — darker Windows-esque blue) --- */
   --accent-primary: #005a9e;
   --accent-primary-hover: #004578;
@@ -123,6 +128,11 @@
   /* --- Structural borders --- */
   --border-subtle: #333333;
   --border-strong: #4d4d4d;
+
+  /* --- Content-slot loading placeholders (surface-relative) --- */
+  --skel-base: color-mix(in srgb, var(--ink-primary) 8%, var(--surface-elevated));
+  --skel-base-strong: color-mix(in srgb, var(--ink-primary) 14%, var(--surface-elevated));
+  --skel-sheen: color-mix(in srgb, var(--surface-elevated) 55%, transparent);
 
   /* --- Semantic Accents (Dark — readable Windows-blue links + dark Windows-blue fills) --- */
   --accent-primary: #479ef5;

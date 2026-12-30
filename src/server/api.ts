@@ -27,6 +27,7 @@ import {
   OAuthSignupError,
   readOAuthStateCookie,
 } from "@dev-centr/graphwiki/oauth";
+import { getArticleOfTheDay } from "@dev-centr/graphwiki/featured-daily";
 import {
   buildSessionCookie,
   clearSessionCookie,
@@ -249,6 +250,8 @@ export async function handleApiRequest(
 
   // --- Overview & Search ---
   if (path === "/api/v1/overview" && method === "GET") {
+    const dateParam = url.searchParams.get("date") || undefined;
+    const articleOfTheDay = getArticleOfTheDay(db, dateParam);
     const pageCount = (db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get() as any).c;
     const nodeCount = (db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get() as any).c;
     const edgeCount = (db.prepare("SELECT COUNT(*) AS c FROM graph_edges").get() as any).c;
@@ -263,11 +266,12 @@ export async function handleApiRequest(
       .all();
     const badges = graph.listBadges();
     const featured = db
-      .prepare("SELECT slug, title, summary, categories_json, updated_at FROM pages WHERE is_deleted = 0 ORDER BY id ASC LIMIT 6")
+      .prepare("SELECT slug, title, summary, categories_json, updated_at FROM pages WHERE is_deleted = 0 ORDER BY id ASC LIMIT 12")
       .all()
       .map((r: any) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
     return json({
       stats: { pages: pageCount, nodes: nodeCount, edges: edgeCount, claims: claimCount, peers: peerCount },
+      articleOfTheDay,
       featured,
       recentClaims,
       badges,

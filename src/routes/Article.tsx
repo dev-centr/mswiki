@@ -19,6 +19,20 @@ const FORMAT_LABELS: Record<DocumentFormat, string> = {
   plaintext: "Plain Text",
 };
 
+const RELATION_LABELS: Record<string, string> = {
+  implements: "Implements",
+  contains: "Includes",
+  configured_by: "Configured by",
+  depends_on: "Depends on",
+  conflicts_with: "Conflicts with",
+  supersedes: "Replaces",
+  documents: "Documented in",
+  observed_in: "Observed in",
+  aliases: "Also known as",
+};
+
+const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
+
 export default function ArticlePage() {
   const params = useParams();
   const { user, enabledFormats, openAuthModal } = useAuth();
@@ -236,22 +250,33 @@ export default function ArticlePage() {
       <Show when={!loading() && !error() && effectiveData()?.page}>
         {(p) => (
           <div class="grid gap-7 lg:grid-cols-12 items-start">
-            {/* LEFT RAIL: Slice Switcher + Tree + TOC */}
+            {/* LEFT RAIL: View Switcher + Tree + TOC */}
             <aside class="lg:col-span-3 space-y-5 lg:sticky lg:top-20">
               <Card class="p-4 space-y-3">
                 <div class="eyebrow inline-flex items-center gap-1.5">
                   <LayersIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                  Active Slice View
+                  Browse by View
                 </div>
-                <Select value={activeSlice()} onChange={(e) => void loadSlice(e.currentTarget.value)} aria-label="Select hierarchy slice">
-                  <option value="abstraction">Abstraction Slice</option>
-                  <option value="implementation">Implementation Slice</option>
-                  <option value="cloud_interop">Cloud &amp; Interop</option>
-                  <option value="dependency">Dependency Lens</option>
+                <Select value={activeSlice()} onChange={(e) => void loadSlice(e.currentTarget.value)} aria-label="Select browsing view">
+                  <option value="abstraction">Big Picture</option>
+                  <option value="implementation">Under the Hood</option>
+                  <option value="cloud_interop">Cloud &amp; Integrations</option>
+                  <option value="dependency">Dependencies</option>
                   <option value="sources">Unofficial Sources</option>
                 </Select>
                 <div class="max-h-64 overflow-y-auto pr-1 text-xs space-y-1.5 mswiki-scroll-clean">
-                  <For each={sliceTree()?.roots ?? []}>
+                  <Show
+                    when={sliceTree()}
+                    fallback={
+                      <div class="space-y-2 py-1">
+                        <Skeleton class="h-4 w-4/5" />
+                        <Skeleton class="h-3.5 w-3/4 ml-3" />
+                        <Skeleton class="h-3.5 w-2/3 ml-3" />
+                        <Skeleton class="h-4 w-3/5 mt-2" />
+                      </div>
+                    }
+                  >
+                    <For each={sliceTree()?.roots ?? []}>
                     {(root) => (
                       <div class="space-y-1">
                         <a
@@ -283,6 +308,7 @@ export default function ArticlePage() {
                       </div>
                     )}
                   </For>
+                  </Show>
                 </div>
               </Card>
 
@@ -309,15 +335,7 @@ export default function ArticlePage() {
               <div class="space-y-2.5 border-b border-[var(--border-subtle)] pb-5">
                 <div class="flex flex-wrap items-center gap-2">
                   <Show when={ego()?.focus}>
-                    {(f) => (
-                      <>
-                        <Badge variant="default">{f().entity_kind}</Badge>
-                        <code class="text-xs text-[var(--ink-muted)]">{f().node_key}</code>
-                        <Show when={f().entry_point_tier === 1}>
-                          <HaloBadge>Tier-1 Anchor</HaloBadge>
-                        </Show>
-                      </>
-                    )}
+                    {(f) => <Badge variant="default">{f().entity_kind.replace(/_/g, " ")}</Badge>}
                   </Show>
                 </div>
                 <h1 class="text-3xl font-bold tracking-tight text-[var(--ink-primary)]">{p().title}</h1>
@@ -505,25 +523,24 @@ export default function ArticlePage() {
               />
             </article>
 
-            {/* RIGHT RAIL: Node-Centric Ego-Graph Vantage Panel */}
+            {/* RIGHT RAIL: Connected Articles */}
             <aside class="lg:col-span-3 space-y-4 lg:sticky lg:top-20">
               <Card class="p-4 space-y-3">
                 <div class="flex items-center justify-between gap-2">
                   <div class="eyebrow inline-flex items-center gap-1.5">
                     <FocusIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
-                    Ego-Graph Vantage
+                    Connected Articles
                   </div>
                   <Show when={ego()?.focus}>
                     {(f) => (
                       <a href={`/explore?focus=${encodeURIComponent(f().node_key)}`} class="text-[0.7rem] text-[var(--accent-primary)] hover:underline">
-                        Expand
+                        Explore all
                       </a>
                     )}
                   </Show>
                 </div>
                 <p class="text-xs text-[var(--ink-secondary)]">
-                  Viewing all relationships from <strong>{p().title}</strong> as the center of the universe — including
-                  contextual edges hidden from global trees.
+                  Related articles and links connected directly to <strong>{p().title}</strong>.
                 </p>
 
                 <Show when={ego()}>
@@ -533,7 +550,7 @@ export default function ArticlePage() {
                         {([edgeType, items]) => (
                           <div class="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
                             <div class="flex items-center justify-between">
-                              <span class="font-mono text-[0.7rem] font-semibold text-[var(--accent-primary)]">{edgeType}</span>
+                              <span class="text-[0.72rem] font-semibold text-[var(--accent-primary)]">{friendlyRelation(edgeType)}</span>
                               <span class="text-[0.65rem] text-[var(--ink-muted)]">{items.length}</span>
                             </div>
                             <ul class="space-y-1.5">
@@ -552,12 +569,7 @@ export default function ArticlePage() {
                                       {edge.neighbor.display_name}
                                     </a>
                                     <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[0.65rem] text-[var(--ink-muted)]">
-                                      <span>{edge.direction}</span>
-                                      <Show when={!edge.root_eligible}>
-                                        <Badge variant="undocumented" class="px-1.5 py-0 text-[0.62rem]">
-                                          contextual
-                                        </Badge>
-                                      </Show>
+                                      <span>{edge.direction === "inbound" ? "Links here" : "Links to"}</span>
                                       <Show when={edge.label}>
                                         <span>&middot; {edge.label}</span>
                                       </Show>

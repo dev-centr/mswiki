@@ -31,8 +31,8 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
         site: "MSWiki (Unofficial Microsoft Ecosystem Wiki)",
         routes: [
           { path: "/", label: "Compendium Home" },
-          { path: "/about", label: "How MSWiki Works (Architecture & Details)" },
-          { path: "/explore", label: "Graph & Slice Explorer" },
+          { path: "/about", label: "How it works" },
+          { path: "/explore", label: "Article Explorer" },
           { path: "/federation", label: "Wiki Federation" },
           { path: "/.well-known/wiki-federation.json", label: "Federation Protocol v1.1 Descriptor" },
           { path: "/api/v1/federation/uuid-map", label: "Public UUID Map (ETag)" },

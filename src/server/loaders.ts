@@ -1,11 +1,13 @@
 "use server";
 
+import { getArticleOfTheDay } from "@dev-centr/graphwiki/featured-daily";
 import { getDb } from "./api.ts";
 import { GraphRepository } from "./graph.ts";
 
 export async function loadOverviewServer() {
   const db = getDb();
   const graph = new GraphRepository(db);
+  const articleOfTheDay = getArticleOfTheDay(db);
   const pageCount = (db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get() as any).c;
   const nodeCount = (db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get() as any).c;
   const edgeCount = (db.prepare("SELECT COUNT(*) AS c FROM graph_edges").get() as any).c;
@@ -20,12 +22,13 @@ export async function loadOverviewServer() {
     .all() as any[];
   const featured = (
     db
-      .prepare("SELECT slug, title, summary, categories_json, updated_at FROM pages WHERE is_deleted = 0 ORDER BY id ASC LIMIT 6")
+      .prepare("SELECT slug, title, summary, categories_json, updated_at FROM pages WHERE is_deleted = 0 ORDER BY id ASC LIMIT 12")
       .all() as any[]
   ).map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
 
   return {
     stats: { pages: Number(pageCount), nodes: Number(nodeCount), edges: Number(edgeCount), claims: Number(claimCount), peers: Number(peerCount) },
+    articleOfTheDay,
     featured,
     recentClaims,
     initialSlice: graph.getSliceTree("abstraction"),

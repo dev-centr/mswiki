@@ -354,6 +354,12 @@ CREATE TABLE IF NOT EXISTS peer_scopes (
 );
 
 INSERT OR IGNORE INTO wiki_settings (key, value) VALUES ('core_model_version', '1.0.0');
+
+CREATE TABLE IF NOT EXISTS daily_featured_articles (
+  featured_date TEXT PRIMARY KEY,
+  page_id INTEGER NOT NULL,
+  selected_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
 `;
 
 export function openMsWikiDb(explicitPath?: string): DatabaseSync {

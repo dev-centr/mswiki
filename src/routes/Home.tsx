@@ -1,6 +1,6 @@
 import { Meta, Script, Title } from "@solidjs/meta";
 import { useNavigate } from "@solidjs/router";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { loadOverviewServer } from "~/server/loaders";
 import {
   NeumorphEyebrow,
@@ -15,16 +15,83 @@ import { Button } from "~/components/ui/button";
 import { Card, QuadBeamCard, Skeleton } from "~/components/ui/card";
 import { ArrowRightIcon, FocusIcon, GlobeIcon, SearchIcon } from "~/components/ui/icons";
 
+function TopicMapBackdrop() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 960 280"
+      preserveAspectRatio="xMidYMid slice"
+      class="mswiki-topic-map-bg pointer-events-none absolute inset-0 h-full w-full"
+    >
+      <g stroke="var(--accent-primary)" stroke-width="1.5" fill="none" stroke-linecap="round">
+        <path d="M90 64 Q 210 18, 320 76 T 560 66 T 820 90" />
+        <path d="M160 154 Q 280 96, 410 142 T 680 128 T 890 164" />
+        <path d="M90 64 L 160 154 L 250 220" />
+        <path d="M320 76 L 410 142 L 500 228" />
+        <path d="M560 66 L 680 128 L 760 212" />
+        <path d="M320 76 L 470 36 L 560 66" />
+        <path d="M680 128 L 820 90" />
+      </g>
+      <g fill="var(--accent-primary)">
+        <circle cx="90" cy="64" r="6" />
+        <circle cx="320" cy="76" r="8" />
+        <circle cx="470" cy="36" r="5" />
+        <circle cx="560" cy="66" r="7" />
+        <circle cx="820" cy="90" r="6" />
+        <circle cx="160" cy="154" r="5.5" />
+        <circle cx="410" cy="142" r="9" />
+        <circle cx="680" cy="128" r="6.5" />
+        <circle cx="890" cy="164" r="5" />
+        <circle cx="250" cy="220" r="4.5" />
+        <circle cx="500" cy="228" r="5" />
+        <circle cx="760" cy="212" r="4.5" />
+      </g>
+    </svg>
+  );
+}
+
 export default function Home() {
   const navigate = useNavigate();
   const ssrOverview = createMemo(() => loadOverviewServer());
   const [query, setQuery] = createSignal("");
+  const [overview, setOverview] = createSignal<any>(null);
+  const [aotdWiped, setAotdWiped] = createSignal(false);
 
-  const effectiveOverview = () => ssrOverview();
+  const effectiveOverview = () => overview() ?? ssrOverview();
   const featuredList = () => (effectiveOverview()?.featured ?? []) as any[];
-  const leadEntry = () => featuredList()[0] ?? null;
-  const otherEntries = () => featuredList().slice(1, 5);
-  const topicChips = () => featuredList().slice(0, 4);
+  const articleOfTheDay = () => effectiveOverview()?.articleOfTheDay ?? featuredList()[0] ?? null;
+  const otherEntries = () => {
+    const aotdSlug = articleOfTheDay()?.slug;
+    return featuredList()
+      .filter((item) => item.slug !== aotdSlug)
+      .slice(0, 4);
+  };
+  const topicChips = () => featuredList().slice(0, 5);
+  const loaded = () => Boolean(effectiveOverview());
+
+  const scheduleReveal = () => {
+    if (typeof window === "undefined") {
+      setAotdWiped(true);
+      return;
+    }
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced) {
+      setAotdWiped(true);
+      return;
+    }
+    window.setTimeout(() => setAotdWiped(true), 650);
+  };
+
+  onSettled(() => {
+    void (async () => {
+      try {
+        const res = await fetch("/api/v1/overview");
+        if (res.ok) setOverview(await res.json());
+      } finally {
+        scheduleReveal();
+      }
+    })();
+  });
 
   const handleSearch = async (e: Event) => {
     e.preventDefault();
@@ -102,7 +169,7 @@ export default function Home() {
                   href="/about"
                   class="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--accent-primary)] no-underline hover:underline"
                 >
-                  How MSWiki works <ArrowRightIcon class="h-3 w-3" />
+                  How it works <ArrowRightIcon class="h-3 w-3" />
                 </a>
               </div>
             </div>
@@ -112,25 +179,33 @@ export default function Home() {
                 <Card class="p-4">
                   <div class="eyebrow">Topics</div>
                   <div class="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
-                    <RollingNumber value={effectiveOverview()?.stats?.nodes ?? 28} />
+                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-12 mt-1" />}>
+                      <RollingNumber value={effectiveOverview()?.stats?.nodes ?? 0} />
+                    </Show>
                   </div>
                 </Card>
                 <Card class="p-4">
                   <div class="eyebrow">Connections</div>
                   <div class="mt-1 text-2xl font-bold text-[var(--accent-primary)]">
-                    <RollingNumber value={effectiveOverview()?.stats?.edges ?? 39} />
+                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-12 mt-1" />}>
+                      <RollingNumber value={effectiveOverview()?.stats?.edges ?? 0} />
+                    </Show>
                   </div>
                 </Card>
                 <Card class="p-4">
                   <div class="eyebrow">Build Notes</div>
                   <div class="mt-1 text-2xl font-bold text-[var(--accent-verified)]">
-                    <RollingNumber value={effectiveOverview()?.stats?.claims ?? 4} />
+                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-10 mt-1" />}>
+                      <RollingNumber value={effectiveOverview()?.stats?.claims ?? 0} />
+                    </Show>
                   </div>
                 </Card>
                 <Card class="p-4">
                   <div class="eyebrow">Connected Wikis</div>
                   <div class="mt-1 text-2xl font-bold text-[var(--accent-advisory)]">
-                    <RollingNumber value={effectiveOverview()?.stats?.peers ?? 0} />
+                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-10 mt-1" />}>
+                      <RollingNumber value={effectiveOverview()?.stats?.peers ?? 0} />
+                    </Show>
                   </div>
                 </Card>
               </div>
@@ -139,21 +214,28 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Single Featured Entry (2-card width, 1:2.73 ratio) + Oversimplified Topic Map */}
-      <section class="mswiki-container py-10 space-y-8">
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-4 items-stretch">
-          <div class="lg:col-span-2 flex flex-col gap-3">
-            <div class="eyebrow">Featured Entry</div>
-            <Show
-              when={leadEntry()}
-              fallback={<Skeleton class="min-h-[13.5rem] lg:aspect-[2.73/1] w-full" />}
-            >
-              {(item) => (
-                <a
-                  href={`/wiki/${encodeURIComponent(item().slug)}`}
-                  class="no-underline block group flex-1"
-                >
-                  <Card class="h-full min-h-[13.5rem] lg:aspect-[2.73/1] flex flex-col justify-between p-6 transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-[var(--accent-primary)]/50">
+      <section class="mswiki-container py-10 space-y-10">
+        {/* Article of the Day — solo in its row, 1:2.73 ratio, delayed wipe reveal */}
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="eyebrow">Article of the Day</div>
+            <Show when={articleOfTheDay()?.featured_date}>
+              {(d) => (
+                <Badge variant="outline" class="font-mono text-[0.65rem]">
+                  {d()}
+                </Badge>
+              )}
+            </Show>
+          </div>
+
+          <div class="w-full lg:w-[calc(50%-0.5rem)] max-w-[42rem]">
+            <Card class="relative overflow-hidden min-h-[13.5rem] sm:aspect-[2.73/1] flex flex-col justify-between">
+              <Show when={articleOfTheDay()}>
+                {(item) => (
+                  <a
+                    href={`/wiki/${encodeURIComponent(item().slug)}`}
+                    class="no-underline group flex h-full w-full flex-col justify-between p-6"
+                  >
                     <div class="space-y-2.5">
                       <Show when={(item().categories || [])[0]}>
                         {(cat) => <Badge variant="default">{cat()}</Badge>}
@@ -166,56 +248,61 @@ export default function Home() {
                       </p>
                     </div>
                     <div class="pt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-primary)]">
-                      Read entry <ArrowRightIcon class="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      Read article <ArrowRightIcon class="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                     </div>
-                  </Card>
-                </a>
-              )}
-            </Show>
-          </div>
+                  </a>
+                )}
+              </Show>
 
-          <div class="lg:col-span-2 flex flex-col gap-3">
-            <div class="eyebrow">Topic Map</div>
-            <Card class="flex-1 min-h-[13.5rem] lg:aspect-[2.73/1] flex flex-col justify-between p-6">
-              <div class="space-y-2.5">
-                <h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
-                  See how topics connect
-                </h2>
-                <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  Every article links directly to related Windows subsystems, policies, and cloud services. Open the
-                  visual map to explore connections instead of digging through folders.
-                </p>
-                <Show when={topicChips().length > 0}>
-                  <div class="flex flex-wrap gap-1.5 pt-1">
-                    <For each={topicChips()}>
-                      {(item: any) => (
-                        <a
-                          href={`/wiki/${encodeURIComponent(item.slug)}`}
-                          class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-secondary)] no-underline hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
-                        >
-                          {item.title}
-                        </a>
-                      )}
-                    </For>
+              {/* Delayed wipe-away reveal curtain with cutesy teaser */}
+              <div
+                aria-hidden={aotdWiped() ? "true" : "false"}
+                class={`mswiki-aotd-curtain absolute inset-0 z-10 flex flex-col justify-between bg-[var(--surface-elevated)] p-6 ${
+                  aotdWiped() ? "mswiki-aotd-curtain-wiped" : ""
+                }`}
+              >
+                <div class="space-y-3">
+                  <Skeleton class="h-5 w-20 rounded-full" />
+                  <p
+                    class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--ink-secondary)]"
+                    style={{ "font-family": "var(--font-display)" }}
+                  >
+                    Oh, what will it be today?
+                  </p>
+                  <div class="space-y-2 pt-0.5">
+                    <Skeleton class="h-3.5 w-11/12" />
+                    <Skeleton class="h-3.5 w-4/5" />
                   </div>
-                </Show>
-              </div>
-              <div class="pt-4">
-                <a href="/explore" class="no-underline">
-                  <Button variant="outline" size="sm">
-                    <FocusIcon class="h-3.5 w-3.5" /> Open Topic Map
-                  </Button>
-                </a>
+                </div>
+                <Skeleton class="h-4 w-28" />
               </div>
             </Card>
           </div>
         </div>
 
-        {/* Other Entries underneath */}
-        <Show when={otherEntries().length > 0}>
-          <div class="space-y-3">
-            <div class="eyebrow">Other Entries</div>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Other Entries */}
+        <div class="space-y-3">
+          <div class="eyebrow">Other Entries</div>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Show
+              when={loaded()}
+              fallback={
+                <For each={[0, 1, 2, 3]}>
+                  {() => (
+                    <TextureCard class="h-full">
+                      <TextureCardHeader>
+                        <Skeleton class="h-4 w-20 mb-2 rounded-full" />
+                        <Skeleton class="h-5 w-4/5" />
+                      </TextureCardHeader>
+                      <TextureCardContent class="pt-0 space-y-2">
+                        <Skeleton class="h-3 w-full" />
+                        <Skeleton class="h-3 w-5/6" />
+                      </TextureCardContent>
+                    </TextureCard>
+                  )}
+                </For>
+              }
+            >
               <For each={otherEntries()}>
                 {(item: any) => (
                   <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
@@ -239,13 +326,60 @@ export default function Home() {
                   </a>
                 )}
               </For>
-            </div>
+            </Show>
           </div>
-        </Show>
+        </div>
+
+        {/* Topic Map — AFTER Other Entries, with 20% -> 0% bottom-faded connection backdrop */}
+        <div class="space-y-3">
+          <div class="eyebrow">Topic Map</div>
+          <Card class="relative overflow-hidden p-6 sm:p-8">
+            <TopicMapBackdrop />
+            <div class="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div class="space-y-3 max-w-2xl">
+                <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
+                  See how topics connect
+                </h2>
+                <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Every article links directly to related Windows subsystems, policies, and cloud services. Jump around
+                  visually instead of digging through nested folders.
+                </p>
+                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                  <Show
+                    when={loaded()}
+                    fallback={
+                      <For each={[0, 1, 2]}>
+                        {() => <Skeleton class="h-6 w-28 rounded-full" />}
+                      </For>
+                    }
+                  >
+                    <For each={topicChips()}>
+                      {(item: any) => (
+                        <a
+                          href={`/wiki/${encodeURIComponent(item.slug)}`}
+                          class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/90 px-2.5 py-0.5 text-xs font-medium text-[var(--ink-secondary)] no-underline hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                        >
+                          {item.title}
+                        </a>
+                      )}
+                    </For>
+                  </Show>
+                </div>
+              </div>
+              <div class="shrink-0">
+                <a href="/explore" class="no-underline">
+                  <Button variant="outline" size="sm">
+                    <FocusIcon class="h-3.5 w-3.5" /> Open Article Explorer
+                  </Button>
+                </a>
+              </div>
+            </div>
+          </Card>
+        </div>
       </section>
 
       {/* Wiki Federation Discovery Banner */}
-      <section class="mswiki-container py-6">
+      <section class="mswiki-container pb-10">
         <QuadBeamCard innerClass="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="space-y-1.5 max-w-2xl">
             <div class="eyebrow inline-flex items-center gap-1.5">

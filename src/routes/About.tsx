@@ -7,19 +7,19 @@ import { EditIcon, FocusIcon, GlobeIcon, LayersIcon, SearchIcon, ShieldCheckIcon
 export default function AboutPage() {
   return (
     <div class="mswiki-container py-10 sm:py-14 space-y-10">
-      <Title>How to use MSWiki</Title>
+      <Title>How it works — MSWiki</Title>
       <Meta
         name="description"
-        content="A quick reader and contributor guide to searching Windows and Microsoft ecosystem topics, switching views, reading build notes, and following cross-wiki links."
+        content="How MSWiki works: searching Windows and Microsoft ecosystem topics, switching views, reading build notes, and following cross-wiki links."
       />
 
       <div class="max-w-3xl space-y-3 border-b border-[var(--border-subtle)] pb-8">
         <div class="flex flex-wrap items-center gap-2">
           <Badge variant="outline">UNOFFICIAL</Badge>
-          <Badge variant="default">Reader Guide</Badge>
+          <Badge variant="default">Guide</Badge>
         </div>
         <h1 class="text-3xl font-bold tracking-tight sm:text-4xl text-[var(--ink-primary)]">
-          How to use MSWiki
+          How it works
         </h1>
         <p class="text-base leading-relaxed text-[var(--ink-secondary)]">
           MSWiki organizes Windows subsystems, cloud policies, and ecosystem internals as connected topics instead of
@@ -76,15 +76,15 @@ export default function AboutPage() {
           </p>
           <ul class="list-disc pl-5 space-y-2 text-sm text-[var(--ink-secondary)] max-w-3xl">
             <li>
-              <strong class="text-[var(--ink-primary)]">Abstraction Slice:</strong> Start from high-level capabilities
+              <strong class="text-[var(--ink-primary)]">Big Picture:</strong> Start from high-level capabilities
               and see which concrete Windows or cloud features implement them.
             </li>
             <li>
-              <strong class="text-[var(--ink-primary)]">Implementation Slice:</strong> Browse directly by OS subsystems,
+              <strong class="text-[var(--ink-primary)]">Under the Hood:</strong> Browse directly by OS subsystems,
               services, Registry keys, and policy trees.
             </li>
             <li>
-              <strong class="text-[var(--ink-primary)]">Cloud &amp; Interop:</strong> Explore Entra ID, Intune,
+              <strong class="text-[var(--ink-primary)]">Cloud &amp; Integrations:</strong> Explore Entra ID, Intune,
               Microsoft 365, WSL 2, Phone Link, and cross-platform tooling.
             </li>
             <li>
@@ -93,13 +93,13 @@ export default function AboutPage() {
             </li>
           </ul>
           <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Inside any article, the <strong>Ego-Graph Vantage</strong> panel on the right centers the map on that topic
-            so you can jump to related, dependent, or conflicting entries in one click.
+            Inside any article, the <strong>Connected Articles</strong> panel on the right shows everything related to
+            that topic so you can jump to linked entries in one click.
           </p>
           <div class="pt-1">
             <a href="/explore" class="no-underline">
               <Button variant="outline" size="sm">
-                <FocusIcon class="h-3.5 w-3.5" /> Open Graph Explorer
+                <FocusIcon class="h-3.5 w-3.5" /> Open Article Explorer
               </Button>
             </a>
           </div>

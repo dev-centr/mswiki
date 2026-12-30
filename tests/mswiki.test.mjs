@@ -413,3 +413,23 @@ test("MSWiki enforces enabledFormats on page saves and runs atomic OAuth signup"
     delete process.env.OAUTH_DEV_SIMULATION;
   }
 });
+
+test("MSWiki overview serves persisted daily Article of the Day that rotates day-to-day", async () => {
+  const db = makeTestDb();
+  const d1a = await (
+    await handleApiRequest(new Request("http://127.0.0.1:4340/api/v1/overview?date=2026-12-29"), { db })
+  ).json();
+  const d1b = await (
+    await handleApiRequest(new Request("http://127.0.0.1:4340/api/v1/overview?date=2026-12-29"), { db })
+  ).json();
+  const d2 = await (
+    await handleApiRequest(new Request("http://127.0.0.1:4340/api/v1/overview?date=2026-12-30"), { db })
+  ).json();
+
+  assert.ok(d1a.articleOfTheDay);
+  assert.equal(d1a.articleOfTheDay.featured_date, "2026-12-29");
+  assert.equal(d1a.articleOfTheDay.slug, d1b.articleOfTheDay.slug);
+  assert.equal(d2.articleOfTheDay.featured_date, "2026-12-30");
+  assert.notEqual(d1a.articleOfTheDay.slug, d2.articleOfTheDay.slug);
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM daily_featured_articles").get().c, 2);
+});

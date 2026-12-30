@@ -32,7 +32,7 @@ export function Skeleton(props: JSX.HTMLAttributes<HTMLDivElement> & { class?: s
   return (
     <div
       aria-hidden="true"
-      class={cn("animate-pulse rounded-[var(--radius-control)] bg-[var(--surface-subtle)] motion-reduce:animate-none", props.class)}
+      class={cn("mswiki-skel", props.class)}
       {...rest}
     />
   );
