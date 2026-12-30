@@ -3,7 +3,7 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 import { useAuth } from "~/components/AppShell";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
+import { Card, Skeleton } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { GlobeIcon, ShieldCheckIcon } from "~/components/ui/icons";
 
@@ -31,6 +31,7 @@ export default function FederationPage() {
     setResolveResult(await res.json());
   };
 
+  const loaded = () => data() !== null;
   const peers = () => data()?.peers || [];
   const subscriptions = () => data()?.subscriptions || [];
 
@@ -71,69 +72,93 @@ export default function FederationPage() {
               <ShieldCheckIcon class="h-4 w-4 text-[var(--accent-verified)]" />
               Official Partner Wikis
             </h2>
-            <Badge variant="verified">{peers().length}</Badge>
+            <Show when={loaded()} fallback={<Skeleton class="h-[22px] w-7 rounded-full" />}>
+              <Badge variant="verified">{peers().length}</Badge>
+            </Show>
           </div>
           <Show
-            when={peers().length > 0}
+            when={loaded()}
             fallback={
-              <p class="text-sm text-[var(--ink-muted)]">
-                No official partner wikis are listed yet. Related community links appear alongside this list.
-              </p>
+              <div class="space-y-2.5">
+                <Skeleton class="h-[3.75rem] w-full" />
+                <Skeleton class="h-[3.75rem] w-full" />
+              </div>
             }
           >
-            <div class="space-y-2.5">
-              <For each={peers()}>
-                {(p: any) => (
-                  <a
-                    href={p.base_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3 no-underline hover:border-[var(--accent-primary)] transition-colors"
-                  >
-                    <div>
-                      <div class="text-sm font-medium text-[var(--ink-primary)]">{p.display_name}</div>
-                      <div class="text-xs font-mono text-[var(--ink-muted)]">{p.prefix}: · {p.base_url}</div>
-                    </div>
-                    <Badge variant="verified">Partner ↗</Badge>
-                  </a>
-                )}
-              </For>
-            </div>
+            <Show
+              when={peers().length > 0}
+              fallback={
+                <p class="text-sm text-[var(--ink-muted)]">
+                  No official partner wikis are listed yet. Related community links appear alongside this list.
+                </p>
+              }
+            >
+              <div class="space-y-2.5">
+                <For each={peers()}>
+                  {(p: any) => (
+                    <a
+                      href={p.base_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3 no-underline hover:border-[var(--accent-primary)] transition-colors"
+                    >
+                      <div>
+                        <div class="text-sm font-medium text-[var(--ink-primary)]">{p.display_name}</div>
+                        <div class="text-xs font-mono text-[var(--ink-muted)]">{p.prefix}: · {p.base_url}</div>
+                      </div>
+                      <Badge variant="verified">Partner ↗</Badge>
+                    </a>
+                  )}
+                </For>
+              </div>
+            </Show>
           </Show>
         </Card>
 
         <Card class="p-6 space-y-4">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-lg font-semibold">Related Community Wikis</h2>
-            <Badge variant="outline">{subscriptions().length}</Badge>
+            <Show when={loaded()} fallback={<Skeleton class="h-[22px] w-7 rounded-full" />}>
+              <Badge variant="outline">{subscriptions().length}</Badge>
+            </Show>
           </div>
           <Show
-            when={subscriptions().length > 0}
+            when={loaded()}
             fallback={
-              <p class="text-sm text-[var(--ink-muted)]">
-                No related community wikis are followed yet. When linked, articles here can reference them with{" "}
-                <code>prefix:Topic_Name</code>.
-              </p>
+              <div class="space-y-2.5">
+                <Skeleton class="h-[3.75rem] w-full" />
+                <Skeleton class="h-[3.75rem] w-full" />
+              </div>
             }
           >
-            <div class="space-y-2.5">
-              <For each={subscriptions()}>
-                {(s: any) => (
-                  <a
-                    href={s.base_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3 no-underline hover:border-[var(--accent-primary)] transition-colors"
-                  >
-                    <div>
-                      <div class="text-sm font-medium text-[var(--ink-primary)]">{s.display_name}</div>
-                      <div class="text-xs font-mono text-[var(--ink-muted)]">{s.prefix}: · {s.entry_count} indexed topics</div>
-                    </div>
-                    <Badge variant="outline">Related ↗</Badge>
-                  </a>
-                )}
-              </For>
-            </div>
+            <Show
+              when={subscriptions().length > 0}
+              fallback={
+                <p class="text-sm text-[var(--ink-muted)]">
+                  No related community wikis are followed yet. When linked, articles here can reference them with{" "}
+                  <code>prefix:Topic_Name</code>.
+                </p>
+              }
+            >
+              <div class="space-y-2.5">
+                <For each={subscriptions()}>
+                  {(s: any) => (
+                    <a
+                      href={s.base_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3 no-underline hover:border-[var(--accent-primary)] transition-colors"
+                    >
+                      <div>
+                        <div class="text-sm font-medium text-[var(--ink-primary)]">{s.display_name}</div>
+                        <div class="text-xs font-mono text-[var(--ink-muted)]">{s.prefix}: · {s.entry_count} indexed topics</div>
+                      </div>
+                      <Badge variant="outline">Related ↗</Badge>
+                    </a>
+                  )}
+                </For>
+              </div>
+            </Show>
           </Show>
         </Card>
       </div>

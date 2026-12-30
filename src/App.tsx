@@ -30,7 +30,15 @@ export default function App() {
       <Router>
         {(props) => (
           <AppShell>
-            <Loading fallback={<div class="mswiki-container py-12 text-sm text-[var(--ink-muted)]">Loading…</div>}>
+            <Loading
+              fallback={
+                <div class="mswiki-container py-10 space-y-6">
+                  <div class="mswiki-skel h-9 w-64" />
+                  <div class="mswiki-skel h-5 w-96 max-w-full" />
+                  <div class="mswiki-skel h-64 w-full" />
+                </div>
+              }
+            >
               {props.children}
             </Loading>
           </AppShell>

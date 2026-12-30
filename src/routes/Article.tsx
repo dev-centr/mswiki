@@ -63,7 +63,8 @@ export default function ArticlePage() {
   const [claimMsg, setClaimMsg] = createSignal<string | null>(null);
 
   const loadArticle = async (slug: string) => {
-    setLoading(true);
+    const needsSkeleton = effectiveData()?.page?.slug !== slug;
+    if (needsSkeleton) setLoading(true);
     setError(null);
     setActiveTab(0);
     setSaveMsg(null);
@@ -206,24 +207,6 @@ export default function ArticlePage() {
         )}
       </Show>
 
-      <Show when={loading()}>
-        <div class="grid gap-8 lg:grid-cols-12">
-          <div class="lg:col-span-3 space-y-3">
-            <Skeleton class="h-8 w-full" />
-            <Skeleton class="h-44 w-full" />
-          </div>
-          <div class="lg:col-span-6 space-y-4">
-            <Skeleton class="h-9 w-2/3" />
-            <Skeleton class="h-4 w-full" />
-            <Skeleton class="h-4 w-5/6" />
-            <Skeleton class="h-40 w-full" />
-          </div>
-          <div class="lg:col-span-3 space-y-3">
-            <Skeleton class="h-56 w-full" />
-          </div>
-        </div>
-      </Show>
-
       <Show when={!loading() && error()}>
         <Card class="p-8 text-center space-y-4">
           <h1 class="text-2xl font-bold">{error()}</h1>
@@ -247,10 +230,13 @@ export default function ArticlePage() {
         </Card>
       </Show>
 
-      <Show when={!loading() && !error() && effectiveData()?.page}>
-        {(p) => (
+      <Show when={!error()}>
+        {(() => {
+          const p = () => effectiveData()?.page;
+          const isReady = () => Boolean(p()) && !loading();
+          return (
           <div class="grid gap-7 lg:grid-cols-12 items-start">
-            {/* LEFT RAIL: View Switcher + Tree + TOC */}
+            {/* LEFT RAIL: View Switcher + Tree + TOC (always mounted) */}
             <aside class="lg:col-span-3 space-y-5 lg:sticky lg:top-20">
               <Card class="p-4 space-y-3">
                 <div class="eyebrow inline-flex items-center gap-1.5">
@@ -264,7 +250,7 @@ export default function ArticlePage() {
                   <option value="dependency">Dependencies</option>
                   <option value="sources">Unofficial Sources</option>
                 </Select>
-                <div class="max-h-64 overflow-y-auto pr-1 text-xs space-y-1.5 mswiki-scroll-clean">
+                <div class="min-h-[14rem] max-h-64 overflow-y-auto pr-1 text-xs space-y-1.5 mswiki-scroll-clean">
                   <Show
                     when={sliceTree()}
                     fallback={
@@ -273,6 +259,7 @@ export default function ArticlePage() {
                         <Skeleton class="h-3.5 w-3/4 ml-3" />
                         <Skeleton class="h-3.5 w-2/3 ml-3" />
                         <Skeleton class="h-4 w-3/5 mt-2" />
+                        <Skeleton class="h-3.5 w-3/4 ml-3" />
                       </div>
                     }
                   >
@@ -282,7 +269,7 @@ export default function ArticlePage() {
                         <a
                           href={root.node.page_slug ? `/wiki/${encodeURIComponent(root.node.page_slug)}` : "#"}
                           class={`block rounded px-2 py-1 font-semibold no-underline ${
-                            root.node.page_slug === p().slug
+                            root.node.page_slug === p()?.slug
                               ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                               : "text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
                           }`}
@@ -295,7 +282,7 @@ export default function ArticlePage() {
                               <a
                                 href={child.node.page_slug ? `/wiki/${encodeURIComponent(child.node.page_slug)}` : "#"}
                                 class={`block rounded px-2 py-0.5 no-underline ${
-                                  child.node.page_slug === p().slug
+                                  child.node.page_slug === p()?.slug
                                     ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] font-medium"
                                     : "text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
                                 }`}
@@ -312,11 +299,11 @@ export default function ArticlePage() {
                 </div>
               </Card>
 
-              <Show when={(p().toc || []).length > 0}>
+              <Show when={(p()?.toc || []).length > 0}>
                 <Card class="p-4 space-y-2">
                   <div class="eyebrow">On This Page</div>
                   <ul class="space-y-1 text-xs">
-                    <For each={p().toc}>
+                    <For each={p()?.toc}>
                       {(h: any) => (
                         <li class={h.level > 2 ? "pl-3" : ""}>
                           <a href={`#${h.id}`} class="text-[var(--ink-secondary)] hover:text-[var(--accent-primary)] no-underline">
@@ -333,16 +320,28 @@ export default function ArticlePage() {
             {/* CENTER: Article, Edit, History & Build-Scoped Provenance */}
             <article class="lg:col-span-6 space-y-6 min-w-0">
               <div class="space-y-2.5 border-b border-[var(--border-subtle)] pb-5">
-                <div class="flex flex-wrap items-center gap-2">
-                  <Show when={ego()?.focus}>
-                    {(f) => <Badge variant="default">{f().entity_kind.replace(/_/g, " ")}</Badge>}
+                <div class="flex min-h-[22px] flex-wrap items-center gap-2">
+                  <Show when={isReady()} fallback={<Skeleton class="h-[22px] w-24 rounded-full" />}>
+                    <Show when={ego()?.focus}>
+                      {(f) => <Badge variant="default">{f().entity_kind.replace(/_/g, " ")}</Badge>}
+                    </Show>
                   </Show>
                 </div>
-                <h1 class="text-3xl font-bold tracking-tight text-[var(--ink-primary)]">{p().title}</h1>
-                <Show when={p().summary}>
-                  <p class="text-sm text-[var(--ink-secondary)] leading-relaxed">{p().summary}</p>
+                <Show
+                  when={isReady()}
+                  fallback={
+                    <>
+                      <Skeleton class="h-9 w-3/4" />
+                      <Skeleton class="h-5 w-full" />
+                    </>
+                  }
+                >
+                  <h1 class="text-3xl font-bold tracking-tight text-[var(--ink-primary)]">{p()!.title}</h1>
+                  <Show when={p()!.summary}>
+                    <p class="text-sm text-[var(--ink-secondary)] leading-relaxed">{p()!.summary}</p>
+                  </Show>
                 </Show>
-                <Show when={aliases().length > 0}>
+                <Show when={isReady() && aliases().length > 0}>
                   <div class="flex flex-wrap items-center gap-1.5 pt-1">
                     <span class="text-[0.72rem] text-[var(--ink-muted)]">Aliases:</span>
                     <For each={aliases()}>{(a) => <Badge variant="outline">{a}</Badge>}</For>
@@ -359,7 +358,20 @@ export default function ArticlePage() {
                     label: "Article",
                     content: (
                       <div class="space-y-8">
-                        <div class="wiki-prose" innerHTML={p().rendered_html || ""} />
+                        <Show
+                          when={isReady()}
+                          fallback={
+                            <div class="space-y-3 min-h-[14rem] py-1">
+                              <Skeleton class="h-6 w-40" />
+                              <Skeleton class="h-4 w-full" />
+                              <Skeleton class="h-4 w-11/12" />
+                              <Skeleton class="h-4 w-4/5" />
+                              <Skeleton class="h-24 w-full mt-2" />
+                            </div>
+                          }
+                        >
+                          <div class="wiki-prose" innerHTML={p()!.rendered_html || ""} />
+                        </Show>
 
                         {/* Build-Scoped Claim Provenance */}
                         <section class="border-t border-[var(--border-subtle)] pt-6 space-y-4">
@@ -540,10 +552,21 @@ export default function ArticlePage() {
                   </Show>
                 </div>
                 <p class="text-xs text-[var(--ink-secondary)]">
-                  Related articles and links connected directly to <strong>{p().title}</strong>.
+                  Related articles and links connected directly to{" "}
+                  <strong>{p()?.title || (params.slug || "this topic").replace(/_/g, " ")}</strong>.
                 </p>
 
-                <Show when={ego()}>
+                <Show
+                  when={ego()}
+                  fallback={
+                    <div class="space-y-2.5 min-h-[14rem] border-t border-[var(--border-subtle)] pt-2.5">
+                      <Skeleton class="h-3.5 w-24" />
+                      <Skeleton class="h-12 w-full" />
+                      <Skeleton class="h-12 w-full" />
+                      <Skeleton class="h-12 w-full" />
+                    </div>
+                  }
+                >
                   {(e) => (
                     <div class="space-y-3 max-h-[28rem] overflow-y-auto pr-1 mswiki-scroll-clean">
                       <For each={Object.entries(e().groupedByType)}>
@@ -587,7 +610,8 @@ export default function ArticlePage() {
               </Card>
             </aside>
           </div>
-        )}
+          );
+        })()}
       </Show>
     </div>
   );

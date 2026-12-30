@@ -1,9 +1,4 @@
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource/ibm-plex-sans/400.css";
-@import "@fontsource/ibm-plex-sans/500.css";
-@import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
+@import "./fonts.css";
 @import "./design-system.css";
 @import "tailwindcss";
 @source "../../node_modules/@hci-nerdz/cult-ui-solid/src";
@@ -192,8 +187,22 @@
   }
 
   .mswiki-aotd-snippet-fade {
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 56%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 56%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.92) 22%,
+      rgba(0, 0, 0, 0.58) 58%,
+      rgba(0, 0, 0, 0.18) 84%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.92) 22%,
+      rgba(0, 0, 0, 0.58) 58%,
+      rgba(0, 0, 0, 0.18) 84%,
+      transparent 100%
+    );
   }
 
   @media (prefers-reduced-motion: reduce) {

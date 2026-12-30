@@ -50,6 +50,15 @@ function TopicMapBackdrop() {
   );
 }
 
+const UTC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function formatUpdatedDate(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `Updated ${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}
+
 export default function Home() {
   const navigate = useNavigate();
   const ssrOverview = createMemo(() => loadOverviewServer());
@@ -178,32 +187,32 @@ export default function Home() {
               <div class="grid grid-cols-2 gap-3">
                 <Card class="p-4">
                   <div class="eyebrow">Topics</div>
-                  <div class="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
-                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-12 mt-1" />}>
+                  <div class="mt-1 flex h-8 items-center text-2xl font-bold leading-none text-[var(--ink-primary)]">
+                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-12" />}>
                       <RollingNumber value={effectiveOverview()?.stats?.nodes ?? 0} />
                     </Show>
                   </div>
                 </Card>
                 <Card class="p-4">
                   <div class="eyebrow">Connections</div>
-                  <div class="mt-1 text-2xl font-bold text-[var(--accent-primary)]">
-                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-12 mt-1" />}>
+                  <div class="mt-1 flex h-8 items-center text-2xl font-bold leading-none text-[var(--accent-primary)]">
+                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-12" />}>
                       <RollingNumber value={effectiveOverview()?.stats?.edges ?? 0} />
                     </Show>
                   </div>
                 </Card>
                 <Card class="p-4">
                   <div class="eyebrow">Build Notes</div>
-                  <div class="mt-1 text-2xl font-bold text-[var(--accent-verified)]">
-                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-10 mt-1" />}>
+                  <div class="mt-1 flex h-8 items-center text-2xl font-bold leading-none text-[var(--accent-verified)]">
+                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-10" />}>
                       <RollingNumber value={effectiveOverview()?.stats?.claims ?? 0} />
                     </Show>
                   </div>
                 </Card>
                 <Card class="p-4">
                   <div class="eyebrow">Connected Wikis</div>
-                  <div class="mt-1 text-2xl font-bold text-[var(--accent-advisory)]">
-                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-10 mt-1" />}>
+                  <div class="mt-1 flex h-8 items-center text-2xl font-bold leading-none text-[var(--accent-advisory)]">
+                    <Show when={loaded()} fallback={<Skeleton class="h-7 w-10" />}>
                       <RollingNumber value={effectiveOverview()?.stats?.peers ?? 0} />
                     </Show>
                   </div>
@@ -215,44 +224,43 @@ export default function Home() {
       </section>
 
       <section class="mswiki-container py-10 space-y-10">
-        {/* Article of the Day — centered, distinct 3-zone editorial card with sharp faded article preview */}
+        {/* Article of the Day — centered, distinct 3-zone card with sharp real-article preview */}
         <div class="mx-auto w-full max-w-3xl">
           <Card class="overflow-hidden border-[var(--border-strong)] shadow-[var(--shadow-card)]">
-            {/* Top card chrome bar: eyebrow inside card */}
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]/65 px-5 py-3">
-              <div class="flex flex-wrap items-center gap-2.5">
-                <div class="eyebrow">Article of the Day</div>
-                <Show when={articleOfTheDay()?.featured_date}>
-                  {(d) => (
-                    <Badge variant="outline" class="font-mono text-[0.65rem]">
-                      {d()}
-                    </Badge>
-                  )}
-                </Show>
-              </div>
-              <Show when={(articleOfTheDay()?.categories || [])[0]}>
-                {(cat) => <Badge variant="default">{cat()}</Badge>}
+            {/* Top card chrome bar: eyebrow + date pill only (category/entity tag lives inside article area) */}
+            <div class="flex min-h-[46px] flex-wrap items-center gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]/65 px-5 py-2.5">
+              <div class="eyebrow">Article of the Day</div>
+              <Show
+                when={articleOfTheDay()?.featured_date}
+                fallback={<Skeleton class="h-[22px] w-[82px] rounded-full" />}
+              >
+                {(d) => (
+                  <Badge variant="outline" class="font-mono text-[0.65rem]">
+                    {d()}
+                  </Badge>
+                )}
               </Show>
             </div>
 
-            {/* Sharp-edged rectangular article preview rendered with real article styling + bottom fade */}
-            <div class="relative h-[16.5rem] sm:h-[18rem] rounded-none overflow-hidden bg-[var(--surface-elevated)]">
+            {/* Sharp-edged rectangular article preview borrowing exact real article styling + top-to-bottom fade */}
+            <div class="relative h-[17.5rem] sm:h-[19rem] rounded-none overflow-hidden bg-[var(--surface-primary)]">
               <Show when={articleOfTheDay()}>
                 {(item) => (
                   <div class="mswiki-aotd-snippet-fade pointer-events-none select-none h-full px-6 py-5 sm:px-8 sm:py-6">
-                    <h2 class="text-2xl sm:text-[1.65rem] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
-                      {item().title}
-                    </h2>
-                    <Show when={item().summary}>
-                      <p class="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                        {item().summary}
-                      </p>
-                    </Show>
-                    <div class="my-3.5 border-t border-[var(--border-subtle)]" />
-                    <div
-                      class="wiki-prose text-[0.9rem] leading-relaxed [&_h2:first-child]:mt-0 [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:pb-1 [&_h2]:text-base [&_h3]:mt-2.5 [&_h3]:mb-1 [&_h3]:text-sm"
-                      innerHTML={item().rendered_html || ""}
-                    />
+                    <div class="space-y-2.5 border-b border-[var(--border-subtle)] pb-4">
+                      <Show when={item().entity_kind || (item().categories || [])[0]}>
+                        {(label) => <Badge variant="default">{label().replace(/_/g, " ")}</Badge>}
+                      </Show>
+                      <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
+                        {item().title}
+                      </h2>
+                      <Show when={item().summary}>
+                        <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                          {item().summary}
+                        </p>
+                      </Show>
+                    </div>
+                    <div class="wiki-prose mt-4" innerHTML={item().rendered_html || ""} />
                   </div>
                 )}
               </Show>
@@ -260,7 +268,7 @@ export default function Home() {
               {/* Delayed wipe-away reveal curtain with cutesy teaser inside sharp preview rect */}
               <div
                 aria-hidden={aotdWiped() ? "true" : "false"}
-                class={`mswiki-aotd-curtain rounded-none absolute inset-0 z-10 flex flex-col justify-center gap-3 bg-[var(--surface-elevated)] px-6 py-5 sm:px-8 ${
+                class={`mswiki-aotd-curtain rounded-none absolute inset-0 z-10 flex flex-col justify-center gap-3 bg-[var(--surface-primary)] px-6 py-5 sm:px-8 ${
                   aotdWiped() ? "mswiki-aotd-curtain-wiped" : ""
                 }`}
               >
@@ -278,12 +286,17 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Bottom card footer bar: back in card styling with Read article button */}
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--surface-muted)]/55 px-5 py-3.5">
-              <span class="text-xs text-[var(--ink-muted)]">Daily spotlight &middot; updates automatically</span>
+            {/* Bottom card footer bar: Updated date + Read article button */}
+            <div class="flex min-h-[58px] flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--surface-muted)]/55 px-5 py-3">
+              <Show
+                when={formatUpdatedDate(articleOfTheDay()?.updated_at)}
+                fallback={<Skeleton class="h-4 w-32" />}
+              >
+                {(label) => <span class="text-xs text-[var(--ink-muted)]">{label()}</span>}
+              </Show>
               <Show
                 when={articleOfTheDay()}
-                fallback={<Skeleton class="h-8 w-28" />}
+                fallback={<Skeleton class="h-8 w-[124px]" />}
               >
                 {(item) => (
                   <a href={`/wiki/${encodeURIComponent(item().slug)}`} class="no-underline">
@@ -306,14 +319,18 @@ export default function Home() {
               fallback={
                 <For each={[0, 1, 2, 3]}>
                   {() => (
-                    <TextureCard class="h-full">
+                    <TextureCard class="h-full min-h-[9.75rem]">
                       <TextureCardHeader>
-                        <Skeleton class="h-4 w-20 mb-2 rounded-full" />
-                        <Skeleton class="h-5 w-4/5" />
+                        <Skeleton class="h-[22px] w-24 mb-1.5 rounded-full" />
+                        <div class="min-h-[1.5rem] flex items-center">
+                          <Skeleton class="h-5 w-4/5" />
+                        </div>
                       </TextureCardHeader>
-                      <TextureCardContent class="pt-0 space-y-2">
-                        <Skeleton class="h-3 w-full" />
-                        <Skeleton class="h-3 w-5/6" />
+                      <TextureCardContent class="pt-0">
+                        <div class="min-h-[2.45rem] space-y-1.5">
+                          <Skeleton class="h-3.5 w-full" />
+                          <Skeleton class="h-3.5 w-5/6" />
+                        </div>
                       </TextureCardContent>
                     </TextureCard>
                   )}
@@ -323,21 +340,21 @@ export default function Home() {
               <For each={otherEntries()}>
                 {(item: any) => (
                   <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
-                    <TextureCard class="h-full transition-transform duration-150 group-hover:-translate-y-0.5">
+                    <TextureCard class="h-full min-h-[9.75rem] transition-transform duration-150 group-hover:-translate-y-0.5">
                       <TextureCardHeader>
                         <Show when={(item.categories || [])[0]}>
                           {(cat) => (
-                            <div class="mb-1.5">
+                            <div class="mb-1.5 h-[22px] flex items-center">
                               <Badge variant="outline">{cat()}</Badge>
                             </div>
                           )}
                         </Show>
-                        <TextureCardTitle class="group-hover:text-[var(--accent-primary)] transition-colors">
+                        <TextureCardTitle class="min-h-[1.5rem] group-hover:text-[var(--accent-primary)] transition-colors">
                           {item.title}
                         </TextureCardTitle>
                       </TextureCardHeader>
                       <TextureCardContent class="pt-0">
-                        <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
+                        <p class="min-h-[2.45rem] line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
                       </TextureCardContent>
                     </TextureCard>
                   </a>
@@ -361,12 +378,12 @@ export default function Home() {
                   Every article links directly to related Windows subsystems, policies, and cloud services. Jump around
                   visually instead of digging through nested folders.
                 </p>
-                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                <div class="flex min-h-[26px] flex-wrap gap-1.5 pt-0.5">
                   <Show
                     when={loaded()}
                     fallback={
-                      <For each={[0, 1, 2]}>
-                        {() => <Skeleton class="h-6 w-28 rounded-full" />}
+                      <For each={[0, 1, 2, 3, 4]}>
+                        {() => <Skeleton class="h-[26px] w-28 rounded-full" />}
                       </For>
                     }
                   >

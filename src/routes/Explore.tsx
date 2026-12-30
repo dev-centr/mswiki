@@ -135,7 +135,7 @@ export default function ExplorePage() {
 
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start w-full">
         {/* View List */}
-        <Card class="min-w-0 w-full overflow-hidden lg:col-span-5 p-5 space-y-4">
+        <Card class="min-w-0 min-h-[24rem] w-full overflow-hidden lg:col-span-5 p-5 space-y-4">
           <div class="eyebrow inline-flex items-center gap-1.5">
             <LayersIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             {VIEW_LABELS[sliceSlug()] || "Browse View"}
@@ -149,6 +149,7 @@ export default function ExplorePage() {
                 <Skeleton class="h-7 w-11/12 ml-4" />
                 <Skeleton class="h-7 w-4/5 ml-4" />
                 <Skeleton class="h-7 w-full" />
+                <Skeleton class="h-7 w-11/12 ml-4" />
               </div>
             }
           >
@@ -162,19 +163,30 @@ export default function ExplorePage() {
         </Card>
 
         {/* Selected Article Connections */}
-        <Card class="min-w-0 w-full overflow-hidden lg:col-span-7 p-5 space-y-5">
+        <Card class="min-w-0 min-h-[24rem] w-full overflow-hidden lg:col-span-7 p-5 space-y-5">
           <Show
             when={ego()}
             fallback={
               <div class="space-y-4">
                 <div class="space-y-2 border-b border-[var(--border-subtle)] pb-4">
-                  <Skeleton class="h-5 w-32 rounded-full" />
-                  <Skeleton class="h-7 w-2/3" />
+                  <div class="flex gap-2">
+                    <Skeleton class="h-[22px] w-32 rounded-full" />
+                    <Skeleton class="h-[22px] w-24 rounded-full" />
+                  </div>
+                  <Skeleton class="h-8 w-2/3" />
                   <Skeleton class="h-4 w-full" />
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
-                  <Skeleton class="h-24 w-full" />
-                  <Skeleton class="h-24 w-full" />
+                  <div class="space-y-2.5">
+                    <div class="eyebrow">Links To</div>
+                    <Skeleton class="h-[4.25rem] w-full" />
+                    <Skeleton class="h-[4.25rem] w-full" />
+                  </div>
+                  <div class="space-y-2.5">
+                    <div class="eyebrow">Linked From</div>
+                    <Skeleton class="h-[4.25rem] w-full" />
+                    <Skeleton class="h-[4.25rem] w-full" />
+                  </div>
                 </div>
               </div>
             }
@@ -199,10 +211,18 @@ export default function ExplorePage() {
                   </Show>
                 </div>
 
-                <Show when={!loadingEgo()} fallback={<div class="grid gap-4 sm:grid-cols-2"><Skeleton class="h-24 w-full" /><Skeleton class="h-24 w-full" /></div>}>
-                  <div class="grid gap-4 sm:grid-cols-2">
-                    <div class="space-y-2.5">
-                      <div class="eyebrow">Links To ({e().outbound.length})</div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2.5">
+                    <div class="eyebrow">Links To ({loadingEgo() ? "…" : e().outbound.length})</div>
+                    <Show
+                      when={!loadingEgo()}
+                      fallback={
+                        <>
+                          <Skeleton class="h-[4.25rem] w-full" />
+                          <Skeleton class="h-[4.25rem] w-full" />
+                        </>
+                      }
+                    >
                       <For
                         each={e().outbound}
                         fallback={<p class="text-xs text-[var(--ink-muted)]">No outgoing links from this article yet.</p>}
@@ -223,10 +243,20 @@ export default function ExplorePage() {
                           </button>
                         )}
                       </For>
-                    </div>
+                    </Show>
+                  </div>
 
-                    <div class="space-y-2.5">
-                      <div class="eyebrow">Linked From ({e().inbound.length})</div>
+                  <div class="space-y-2.5">
+                    <div class="eyebrow">Linked From ({loadingEgo() ? "…" : e().inbound.length})</div>
+                    <Show
+                      when={!loadingEgo()}
+                      fallback={
+                        <>
+                          <Skeleton class="h-[4.25rem] w-full" />
+                          <Skeleton class="h-[4.25rem] w-full" />
+                        </>
+                      }
+                    >
                       <For
                         each={e().inbound}
                         fallback={<p class="text-xs text-[var(--ink-muted)]">No other articles link here yet.</p>}
@@ -247,9 +277,9 @@ export default function ExplorePage() {
                           </button>
                         )}
                       </For>
-                    </div>
+                    </Show>
                   </div>
-                </Show>
+                </div>
               </>
             )}
           </Show>
@@ -259,10 +289,10 @@ export default function ExplorePage() {
       {/* Starting Articles */}
       <Card class="p-5 space-y-3">
         <div class="eyebrow">Starting Articles</div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex min-h-[2rem] flex-wrap gap-2">
           <Show
             when={allNodes().length > 0}
-            fallback={<For each={[0, 1, 2, 3]}>{() => <Skeleton class="h-6 w-32 rounded-full" />}</For>}
+            fallback={<For each={[0, 1, 2, 3, 4, 5]}>{() => <Skeleton class="h-[26px] w-32 rounded-full" />}</For>}
           >
             <For each={allNodes().filter((n) => n.entry_point_tier === 1)}>
               {(n) => (
