@@ -1,9 +1,8 @@
 import { Meta, Script, Title } from "@solidjs/meta";
 import { useNavigate } from "@solidjs/router";
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { loadOverviewServer } from "~/server/loaders";
 import {
-  DirectionAwareTabs,
   NeumorphEyebrow,
   RollingNumber,
   TextureCard,
@@ -14,77 +13,18 @@ import {
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, QuadBeamCard, Skeleton } from "~/components/ui/card";
-import {
-  ArrowRightIcon,
-  FocusIcon,
-  GlobeIcon,
-  LayersIcon,
-  SearchIcon,
-} from "~/components/ui/icons";
-import type { SliceTreeNode, SliceTreeResponse } from "~/lib/types";
-
-function TreeList(props: { nodes: SliceTreeNode[]; depth?: number }) {
-  const depth = () => props.depth ?? 0;
-  return (
-    <ul class={depth() === 0 ? "space-y-2" : "mt-1.5 ml-4 border-l border-[var(--border-subtle)] pl-3 space-y-1.5"}>
-      <For each={props.nodes}>
-        {(item) => (
-          <li>
-            <div class="flex flex-wrap items-center gap-2">
-              <a
-                href={item.node.page_slug ? `/wiki/${encodeURIComponent(item.node.page_slug)}` : `/explore?focus=${encodeURIComponent(item.node.node_key)}`}
-                class="text-sm font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] no-underline hover:underline"
-              >
-                {item.node.display_name}
-              </a>
-              <Show when={item.node.entry_point_tier === 1}>
-                <Badge variant="default">Tier 1</Badge>
-              </Show>
-              <Show when={item.edge_type_from_parent}>
-                <span class="font-mono text-[0.68rem] text-[var(--ink-muted)]">{item.edge_type_from_parent}</span>
-              </Show>
-              <span class="font-mono text-[0.66rem] text-[var(--ink-muted)]">{item.node.entity_kind}</span>
-            </div>
-            <Show when={item.children.length > 0}>
-              <TreeList nodes={item.children} depth={depth() + 1} />
-            </Show>
-          </li>
-        )}
-      </For>
-    </ul>
-  );
-}
+import { ArrowRightIcon, FocusIcon, GlobeIcon, SearchIcon } from "~/components/ui/icons";
 
 export default function Home() {
   const navigate = useNavigate();
   const ssrOverview = createMemo(() => loadOverviewServer());
   const [query, setQuery] = createSignal("");
-  const [overview, setOverview] = createSignal<any>(null);
-  const [sliceData, setSliceData] = createSignal<Record<string, SliceTreeResponse>>({});
-  const [activeSliceIdx, setActiveSliceIdx] = createSignal(0);
 
-  const effectiveOverview = () => overview() ?? ssrOverview();
-  const effectiveSlice = (slug: string): SliceTreeResponse | undefined => {
-    const local = sliceData()[slug];
-    if (local) return local;
-    if (slug === "abstraction") return ssrOverview()?.initialSlice ?? undefined;
-    return undefined;
-  };
-
-  const sliceSlugs = ["abstraction", "implementation", "cloud_interop", "sources"];
-
-  const loadSlice = async (slug: string) => {
-    if (sliceData()[slug]) return;
-    const res = await fetch(`/api/v1/graph/slice/${encodeURIComponent(slug)}`);
-    if (res.ok) {
-      const data = await res.json();
-      setSliceData((prev) => ({ ...prev, [slug]: data }));
-    }
-  };
-
-  onSettled(() => {
-    void Promise.all(sliceSlugs.map(loadSlice));
-  });
+  const effectiveOverview = () => ssrOverview();
+  const featuredList = () => (effectiveOverview()?.featured ?? []) as any[];
+  const leadEntry = () => featuredList()[0] ?? null;
+  const otherEntries = () => featuredList().slice(1, 5);
+  const topicChips = () => featuredList().slice(0, 4);
 
   const handleSearch = async (e: Event) => {
     e.preventDefault();
@@ -99,36 +39,6 @@ export default function Home() {
       }
     }
     navigate(`/explore`);
-  };
-
-  const renderSlicePane = (slug: string) => {
-    const data = () => effectiveSlice(slug);
-    return (
-      <Show
-        when={data()}
-        fallback={
-          <div class="space-y-3 py-4">
-            <Skeleton class="h-5 w-60" />
-            <Skeleton class="h-4 w-full max-w-md" />
-            <Skeleton class="h-4 w-full max-w-sm" />
-          </div>
-        }
-      >
-        {(d) => (
-          <div class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-              <p class="text-sm text-[var(--ink-secondary)]">{d().slice.description}</p>
-              <div class="flex items-center gap-2 text-xs font-mono text-[var(--ink-muted)]">
-                <span>{d().totalNodesInSlice} visible</span>
-                <span>&middot;</span>
-                <span>{d().hiddenContextualEdgeCount} hidden</span>
-              </div>
-            </div>
-            <TreeList nodes={d().roots} />
-          </div>
-        )}
-      </Show>
-    );
   };
 
   return (
@@ -200,25 +110,25 @@ export default function Home() {
             <div class="lg:col-span-4">
               <div class="grid grid-cols-2 gap-3">
                 <Card class="p-4">
-                  <div class="eyebrow">Entities</div>
+                  <div class="eyebrow">Topics</div>
                   <div class="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
                     <RollingNumber value={effectiveOverview()?.stats?.nodes ?? 28} />
                   </div>
                 </Card>
                 <Card class="p-4">
-                  <div class="eyebrow">Typed Edges</div>
+                  <div class="eyebrow">Connections</div>
                   <div class="mt-1 text-2xl font-bold text-[var(--accent-primary)]">
                     <RollingNumber value={effectiveOverview()?.stats?.edges ?? 39} />
                   </div>
                 </Card>
                 <Card class="p-4">
-                  <div class="eyebrow">Build Claims</div>
+                  <div class="eyebrow">Build Notes</div>
                   <div class="mt-1 text-2xl font-bold text-[var(--accent-verified)]">
                     <RollingNumber value={effectiveOverview()?.stats?.claims ?? 4} />
                   </div>
                 </Card>
                 <Card class="p-4">
-                  <div class="eyebrow">Federated Peers</div>
+                  <div class="eyebrow">Connected Wikis</div>
                   <div class="mt-1 text-2xl font-bold text-[var(--accent-advisory)]">
                     <RollingNumber value={effectiveOverview()?.stats?.peers ?? 0} />
                   </div>
@@ -229,78 +139,113 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Interactive Multi-Slice Tree Preview */}
-      <section class="mswiki-container py-12">
-        <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
-          <div class="space-y-1">
-            <div class="eyebrow inline-flex items-center gap-1.5">
-              <LayersIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              Graph Slices
-            </div>
-            <h2 class="text-2xl font-bold tracking-tight">Same entities, different views</h2>
-            <p class="text-sm text-[var(--ink-secondary)]">
-              Switch perspectives without duplicating pages.{" "}
-              <a href="/about#slices" class="text-[var(--accent-primary)] hover:underline">
-                How slices work
-              </a>
-            </p>
+      {/* Single Featured Entry (2-card width, 1:2.73 ratio) + Oversimplified Topic Map */}
+      <section class="mswiki-container py-10 space-y-8">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-4 items-stretch">
+          <div class="lg:col-span-2 flex flex-col gap-3">
+            <div class="eyebrow">Featured Entry</div>
+            <Show
+              when={leadEntry()}
+              fallback={<Skeleton class="min-h-[13.5rem] lg:aspect-[2.73/1] w-full" />}
+            >
+              {(item) => (
+                <a
+                  href={`/wiki/${encodeURIComponent(item().slug)}`}
+                  class="no-underline block group flex-1"
+                >
+                  <Card class="h-full min-h-[13.5rem] lg:aspect-[2.73/1] flex flex-col justify-between p-6 transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-[var(--accent-primary)]/50">
+                    <div class="space-y-2.5">
+                      <Show when={(item().categories || [])[0]}>
+                        {(cat) => <Badge variant="default">{cat()}</Badge>}
+                      </Show>
+                      <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
+                        {item().title}
+                      </h2>
+                      <p class="line-clamp-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                        {item().summary}
+                      </p>
+                    </div>
+                    <div class="pt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-primary)]">
+                      Read entry <ArrowRightIcon class="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                  </Card>
+                </a>
+              )}
+            </Show>
           </div>
-          <a href="/explore" class="no-underline">
-            <Button variant="outline" size="sm">
-              <FocusIcon class="h-3.5 w-3.5" /> Open Graph Explorer
-            </Button>
-          </a>
-        </div>
 
-        <Card class="p-5 sm:p-6">
-          <DirectionAwareTabs
-            value={activeSliceIdx()}
-            onChange={(id) => {
-              setActiveSliceIdx(id);
-              void loadSlice(sliceSlugs[id]);
-            }}
-            tabs={[
-              { id: 0, label: "Abstraction Slice", content: renderSlicePane("abstraction") },
-              { id: 1, label: "Implementation Slice", content: renderSlicePane("implementation") },
-              { id: 2, label: "Cloud & Interop", content: renderSlicePane("cloud_interop") },
-              { id: 3, label: "Unofficial Sources", content: renderSlicePane("sources") },
-            ]}
-          />
-        </Card>
-      </section>
-
-      {/* Featured Entries (Full Width — reader-focused) */}
-      <section class="mswiki-container py-4 space-y-4">
-        <div class="eyebrow">Featured Entries</div>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <For each={(effectiveOverview()?.featured ?? []).slice(0, 4)}>
-            {(item: any) => (
-              <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
-                <TextureCard class="h-full transition-transform duration-150 group-hover:-translate-y-0.5">
-                  <TextureCardHeader>
-                    <Show when={(item.categories || [])[0]}>
-                      {(cat) => (
-                        <div class="mb-1.5">
-                          <Badge variant="outline">{cat()}</Badge>
-                        </div>
+          <div class="lg:col-span-2 flex flex-col gap-3">
+            <div class="eyebrow">Topic Map</div>
+            <Card class="flex-1 min-h-[13.5rem] lg:aspect-[2.73/1] flex flex-col justify-between p-6">
+              <div class="space-y-2.5">
+                <h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+                  See how topics connect
+                </h2>
+                <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Every article links directly to related Windows subsystems, policies, and cloud services. Open the
+                  visual map to explore connections instead of digging through folders.
+                </p>
+                <Show when={topicChips().length > 0}>
+                  <div class="flex flex-wrap gap-1.5 pt-1">
+                    <For each={topicChips()}>
+                      {(item: any) => (
+                        <a
+                          href={`/wiki/${encodeURIComponent(item.slug)}`}
+                          class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-secondary)] no-underline hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                        >
+                          {item.title}
+                        </a>
                       )}
-                    </Show>
-                    <TextureCardTitle class="group-hover:text-[var(--accent-primary)] transition-colors">
-                      {item.title}
-                    </TextureCardTitle>
-                  </TextureCardHeader>
-                  <TextureCardContent class="pt-0">
-                    <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
-                  </TextureCardContent>
-                </TextureCard>
-              </a>
-            )}
-          </For>
+                    </For>
+                  </div>
+                </Show>
+              </div>
+              <div class="pt-4">
+                <a href="/explore" class="no-underline">
+                  <Button variant="outline" size="sm">
+                    <FocusIcon class="h-3.5 w-3.5" /> Open Topic Map
+                  </Button>
+                </a>
+              </div>
+            </Card>
+          </div>
         </div>
+
+        {/* Other Entries underneath */}
+        <Show when={otherEntries().length > 0}>
+          <div class="space-y-3">
+            <div class="eyebrow">Other Entries</div>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <For each={otherEntries()}>
+                {(item: any) => (
+                  <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
+                    <TextureCard class="h-full transition-transform duration-150 group-hover:-translate-y-0.5">
+                      <TextureCardHeader>
+                        <Show when={(item.categories || [])[0]}>
+                          {(cat) => (
+                            <div class="mb-1.5">
+                              <Badge variant="outline">{cat()}</Badge>
+                            </div>
+                          )}
+                        </Show>
+                        <TextureCardTitle class="group-hover:text-[var(--accent-primary)] transition-colors">
+                          {item.title}
+                        </TextureCardTitle>
+                      </TextureCardHeader>
+                      <TextureCardContent class="pt-0">
+                        <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
+                      </TextureCardContent>
+                    </TextureCard>
+                  </a>
+                )}
+              </For>
+            </div>
+          </div>
+        </Show>
       </section>
 
       {/* Wiki Federation Discovery Banner */}
-      <section class="mswiki-container py-10">
+      <section class="mswiki-container py-6">
         <QuadBeamCard innerClass="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="space-y-1.5 max-w-2xl">
             <div class="eyebrow inline-flex items-center gap-1.5">
@@ -313,14 +258,14 @@ export default function Home() {
             </p>
           </div>
           <div class="flex flex-wrap gap-2 shrink-0">
-            <a href="/federation" class="no-underline">
+            <a href="/about#federation" class="no-underline">
               <Button variant="verified" size="sm">
-                Explore Federation
+                What is Federation?
               </Button>
             </a>
-            <a href="/about#federation" class="no-underline">
+            <a href="/federation" class="no-underline">
               <Button variant="outline" size="sm">
-                How it works
+                View Connections
               </Button>
             </a>
           </div>

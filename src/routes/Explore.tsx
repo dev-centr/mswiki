@@ -56,13 +56,13 @@ export default function ExplorePage() {
               <button
                 type="button"
                 onClick={() => void focusNode(item.node.node_key)}
-                class={`flex w-full items-center justify-between gap-2 rounded-[var(--radius-control)] px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                class={`flex w-full min-w-0 items-center justify-between gap-2 rounded-[var(--radius-control)] px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
                   isFocused()
                     ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] font-semibold"
                     : "hover:bg-[var(--surface-muted)] text-[var(--ink-primary)]"
                 }`}
               >
-                <span class="truncate">{item.node.display_name}</span>
+                <span class="truncate min-w-0 flex-1">{item.node.display_name}</span>
                 <span class="flex items-center gap-1 shrink-0">
                   <Show when={item.node.entry_point_tier === 1}>
                     <Badge variant="default" class="px-1.5 py-0 text-[0.62rem]">
@@ -100,8 +100,9 @@ export default function ExplorePage() {
           Click any entity in the active tree slice to make it the <strong>center of the universe</strong>. On the right,
           every typed edge — including non-root contextual edges — radiates outward from your chosen focus node.
         </p>
-        <div class="pt-2">
+        <div class="pt-2 w-full overflow-x-auto">
           <HaloSegmented
+            class="w-full min-w-[34rem]"
             ariaLabel="Graph slice projection"
             value={sliceSlug()}
             onValueChange={(v) => void loadSlice(v)}
@@ -116,9 +117,9 @@ export default function ExplorePage() {
         </div>
       </div>
 
-      <div class="grid gap-6 lg:grid-cols-12 items-start">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start w-full">
         {/* Slice Tree */}
-        <Card class="lg:col-span-5 p-5 space-y-4">
+        <Card class="min-w-0 w-full overflow-hidden lg:col-span-5 p-5 space-y-4">
           <div class="flex items-center justify-between gap-2">
             <div class="eyebrow inline-flex items-center gap-1.5">
               <LayersIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
@@ -143,7 +144,7 @@ export default function ExplorePage() {
         </Card>
 
         {/* Focused Ego-Graph */}
-        <Card class="lg:col-span-7 p-5 space-y-5">
+        <Card class="min-w-0 w-full overflow-hidden lg:col-span-7 p-5 space-y-5">
           <Show when={loadingEgo() && !ego()}>
             <Skeleton class="h-64 w-full" />
           </Show>

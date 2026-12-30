@@ -10,7 +10,7 @@ importers:
     dependencies:
       '@dev-centr/graphwiki':
         specifier: github:dev-centr/graphwiki
-        version: https://codeload.github.com/dev-centr/graphwiki/tar.gz/39dc72dd16510a39dae9cb17d7ac1cd7c11dca16(@hci-nerdz/cult-ui-solid@https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/f83c0741e6ef37619e83befb36d028f50ec75c2c(@kobalte/core@2.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))
+        version: https://codeload.github.com/dev-centr/graphwiki/tar.gz/e5dc9ab150523e3a84f2ab8ec15550b09ff2aeac(@hci-nerdz/cult-ui-solid@https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/f83c0741e6ef37619e83befb36d028f50ec75c2c(@kobalte/core@2.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))
       '@fontsource-variable/plus-jakarta-sans':
         specifier: ^5.2.8
         version: 5.3.1
@@ -160,8 +160,8 @@ packages:
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
 
-  '@dev-centr/graphwiki@https://codeload.github.com/dev-centr/graphwiki/tar.gz/39dc72dd16510a39dae9cb17d7ac1cd7c11dca16':
-    resolution: {gitHosted: true, integrity: sha512-75BXQmZMYjmbuCkrW6Fkw0/l+AFDFcZ7RmbVOn0HWoQYGJnx5YFfk5fk0N6XZ6RxBMzijfsCJWwOATXqxiNjAg==, tarball: https://codeload.github.com/dev-centr/graphwiki/tar.gz/39dc72dd16510a39dae9cb17d7ac1cd7c11dca16}
+  '@dev-centr/graphwiki@https://codeload.github.com/dev-centr/graphwiki/tar.gz/e5dc9ab150523e3a84f2ab8ec15550b09ff2aeac':
+    resolution: {gitHosted: true, integrity: sha512-wgfAJCwRwsKW2nGxhiuZK26vodIwIP3nvkwA6/7CtUeqzvYpm5VoSQnuXsc4ES6gDluA3qukZ1lGIkupP5tsXQ==, tarball: https://codeload.github.com/dev-centr/graphwiki/tar.gz/e5dc9ab150523e3a84f2ab8ec15550b09ff2aeac}
     version: 0.1.0
     engines: {node: '>=24'}
     peerDependencies:
@@ -1126,7 +1126,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
 
-  '@dev-centr/graphwiki@https://codeload.github.com/dev-centr/graphwiki/tar.gz/39dc72dd16510a39dae9cb17d7ac1cd7c11dca16(@hci-nerdz/cult-ui-solid@https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/f83c0741e6ef37619e83befb36d028f50ec75c2c(@kobalte/core@2.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))':
+  '@dev-centr/graphwiki@https://codeload.github.com/dev-centr/graphwiki/tar.gz/e5dc9ab150523e3a84f2ab8ec15550b09ff2aeac(@hci-nerdz/cult-ui-solid@https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/f83c0741e6ef37619e83befb36d028f50ec75c2c(@kobalte/core@2.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))':
     dependencies:
       '@fontsource-variable/plus-jakarta-sans': 5.3.1
       '@fontsource/ibm-plex-mono': 5.3.2
