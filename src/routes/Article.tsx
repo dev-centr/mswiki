@@ -37,17 +37,24 @@ export default function ArticlePage() {
   const params = useParams();
   const { user, enabledFormats, openAuthModal } = useAuth();
 
-  const ssrArticle = createMemo(() => loadArticleServer(params.slug || "WinSxS_and_Component_Store"));
+  const currentSlug = () => params.slug || "WinSxS_and_Component_Store";
+  const ssrArticle = createMemo(() => loadArticleServer(currentSlug()));
   const [loading, setLoading] = createSignal(false);
   const [data, setData] = createSignal<any>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [activeSlice, setActiveSlice] = createSignal("abstraction");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [history, setHistory] = createSignal<any[]>([]);
+  const [historySlug, setHistorySlug] = createSignal<string | null>(null);
   const [activeTab, setActiveTab] = createSignal(0);
 
-  const effectiveData = () => data() ?? ssrArticle();
-  const effectiveHistory = () => (history().length > 0 ? history() : ssrArticle()?.revisions ?? []);
+  const effectiveData = () =>
+    (data()?.page?.slug === currentSlug() ? data() : null) ??
+    (ssrArticle()?.page?.slug === currentSlug() ? ssrArticle() : null);
+  const effectiveHistory = () =>
+    historySlug() === currentSlug() && history().length > 0 ? history() : (effectiveData()?.revisions ?? []);
+  const effectiveSliceTree = () =>
+    sliceTree() ?? (activeSlice() === "abstraction" ? (effectiveData()?.initialSlice ?? null) : null);
 
   // Edit form
   const [editBody, setEditBody] = createSignal("");
@@ -61,6 +68,13 @@ export default function ArticlePage() {
   const [claimStatus, setClaimStatus] = createSignal("observed");
   const [claimSnippet, setClaimSnippet] = createSignal("");
   const [claimMsg, setClaimMsg] = createSignal<string | null>(null);
+
+  const syncFormFromData = (d: any) => {
+    setEditBody(d.page.raw_content || "");
+    const fmts = enabledFormats();
+    const pageFmt = (d.page.content_model || fmts[0] || "markdown") as DocumentFormat;
+    setEditFormat(fmts.includes(pageFmt) ? pageFmt : (fmts[0] || "markdown"));
+  };
 
   const loadArticle = async (slug: string) => {
     const needsSkeleton = effectiveData()?.page?.slug !== slug;
@@ -76,15 +90,13 @@ export default function ArticlePage() {
       } else {
         const d = await res.json();
         setData(d);
-        setEditBody(d.page.raw_content || "");
-        const fmts = enabledFormats();
-        const pageFmt = (d.page.content_model || fmts[0] || "markdown") as DocumentFormat;
-        setEditFormat(fmts.includes(pageFmt) ? pageFmt : (fmts[0] || "markdown"));
+        syncFormFromData(d);
       }
       const hRes = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}/history`);
       if (hRes.ok) {
         const hd = await hRes.json();
         setHistory(hd.revisions || []);
+        setHistorySlug(slug);
       }
     } finally {
       setLoading(false);
@@ -101,6 +113,14 @@ export default function ArticlePage() {
     () => params.slug || "WinSxS_and_Component_Store",
     (slug) => {
       if (typeof window === "undefined") return;
+      const existing = effectiveData();
+      if (existing?.page?.slug === slug) {
+        setError(null);
+        setActiveTab(0);
+        setSaveMsg(null);
+        syncFormFromData(existing);
+        return;
+      }
       void loadArticle(slug);
     }
   );
@@ -109,6 +129,7 @@ export default function ArticlePage() {
     () => activeSlice(),
     (slug) => {
       if (typeof window === "undefined") return;
+      if (slug === "abstraction" && effectiveSliceTree()) return;
       void loadSlice(slug);
     }
   );
@@ -126,7 +147,7 @@ export default function ArticlePage() {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: data()?.page?.title || slug.replace(/_/g, " "),
+        title: effectiveData()?.page?.title || slug.replace(/_/g, " "),
         content: editBody(),
         contentModel: chosenFormat,
         summary: editSummary() || "Web edit",
@@ -148,7 +169,7 @@ export default function ArticlePage() {
       openAuthModal("login");
       return;
     }
-    const d = data();
+    const d = effectiveData();
     const res = await fetch("/api/v1/provenance/claims", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -252,7 +273,7 @@ export default function ArticlePage() {
                 </Select>
                 <div class="min-h-[14rem] max-h-64 overflow-y-auto pr-1 text-xs space-y-1.5 mswiki-scroll-clean">
                   <Show
-                    when={sliceTree()}
+                    when={effectiveSliceTree()}
                     fallback={
                       <div class="space-y-2 py-1">
                         <Skeleton class="h-4 w-4/5" />
@@ -263,7 +284,7 @@ export default function ArticlePage() {
                       </div>
                     }
                   >
-                    <For each={sliceTree()?.roots ?? []}>
+                    <For each={effectiveSliceTree()?.roots ?? []}>
                     {(root) => (
                       <div class="space-y-1">
                         <a

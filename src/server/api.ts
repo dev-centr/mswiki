@@ -269,15 +269,22 @@ export async function handleApiRequest(
       .prepare("SELECT slug, title, summary, categories_json, updated_at FROM pages WHERE is_deleted = 0 ORDER BY id ASC LIMIT 12")
       .all()
       .map((r: any) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
-    return json({
-      stats: { pages: pageCount, nodes: nodeCount, edges: edgeCount, claims: claimCount, peers: peerCount },
-      articleOfTheDay,
-      featured,
-      recentClaims,
-      badges,
-      slices: graph.listSlices(),
-      unreadNotifications: auth.role === "admin" ? notifier.countUnread() : 0,
-    });
+    return json(
+      {
+        stats: { pages: pageCount, nodes: nodeCount, edges: edgeCount, claims: claimCount, peers: peerCount },
+        articleOfTheDay,
+        featured,
+        recentClaims,
+        badges,
+        slices: graph.listSlices(),
+        unreadNotifications: auth.role === "admin" ? notifier.countUnread() : 0,
+      },
+      200,
+      {
+        "Cache-Control":
+          auth.role === "admin" ? "private, no-store" : "public, max-age=60, stale-while-revalidate=300",
+      }
+    );
   }
 
   if (path === "/api/v1/search" && method === "GET") {
@@ -472,7 +479,9 @@ export async function handleApiRequest(
 
   // --- Graph & Slices ---
   if (path === "/api/v1/graph/slices" && method === "GET") {
-    return json({ slices: graph.listSlices() });
+    return json({ slices: graph.listSlices() }, 200, {
+      "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+    });
   }
   const sliceMatch = path.match(/^\/api\/v1\/graph\/slice\/([^/]+)$/);
   if (sliceMatch && method === "GET") {
@@ -487,12 +496,16 @@ export async function handleApiRequest(
     return json(ego);
   }
   if (path === "/api/v1/graph/nodes" && method === "GET") {
-    return json({
-      nodes: graph.listNodes({
-        kind: url.searchParams.get("kind") || undefined,
-        tier: url.searchParams.get("tier") ? Number(url.searchParams.get("tier")) : undefined,
-      }),
-    });
+    return json(
+      {
+        nodes: graph.listNodes({
+          kind: url.searchParams.get("kind") || undefined,
+          tier: url.searchParams.get("tier") ? Number(url.searchParams.get("tier")) : undefined,
+        }),
+      },
+      200,
+      { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" }
+    );
   }
   if (path === "/api/v1/graph/nodes" && method === "POST") {
     if (auth.via === "none") return json({ error: "Auth required" }, 401);
@@ -658,7 +671,9 @@ export async function handleApiRequest(
     return json({ ok: fed.unsubscribeWebhook(String(body.callbackUrl)) });
   }
   if (path === "/api/v1/federation/subscriptions" && method === "GET") {
-    return json({ subscriptions: fed.listSubscriptions(url.searchParams.get("footer") === "1") });
+    return json({ subscriptions: fed.listSubscriptions(url.searchParams.get("footer") === "1") }, 200, {
+      "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+    });
   }
   if (path === "/api/v1/federation/subscriptions" && method === "POST") {
     if (auth.role !== "admin") return json({ error: "Admin required" }, 403);

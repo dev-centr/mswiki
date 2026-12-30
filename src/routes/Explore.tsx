@@ -1,6 +1,7 @@
 import { Meta, Title } from "@solidjs/meta";
 import { useSearchParams } from "@solidjs/router";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { loadExploreServer } from "~/server/loaders";
 import { HaloBadge, HaloSegmented } from "@hci-nerdz/cult-ui-solid";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -32,11 +33,21 @@ const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_
 
 export default function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const ssrExplore = createMemo(() =>
+    loadExploreServer(typeof searchParams.focus === "string" ? searchParams.focus : undefined)
+  );
   const [sliceSlug, setSliceSlug] = createSignal("abstraction");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [allNodes, setAllNodes] = createSignal<GraphNodeView[]>([]);
   const [ego, setEgo] = createSignal<EgoGraphResponse | null>(null);
   const [loadingEgo, setLoadingEgo] = createSignal(false);
+
+  const effectiveSliceTree = (): SliceTreeResponse | null =>
+    sliceTree() ??
+    (sliceSlug() === (ssrExplore()?.sliceSlug || "abstraction") ? (ssrExplore()?.sliceTree ?? null) : null);
+  const effectiveNodes = (): GraphNodeView[] =>
+    allNodes().length > 0 ? allNodes() : ((ssrExplore()?.nodes ?? []) as GraphNodeView[]);
+  const effectiveEgo = (): EgoGraphResponse | null => ego() ?? ssrExplore()?.ego ?? null;
 
   const loadSlice = async (slug: string) => {
     setSliceSlug(slug);
@@ -56,6 +67,13 @@ export default function ExplorePage() {
   };
 
   onSettled(() => {
+    if (ssrExplore()?.sliceTree && ssrExplore()?.nodes) {
+      const requestedFocus = typeof searchParams.focus === "string" ? searchParams.focus : "";
+      if (requestedFocus && requestedFocus !== ssrExplore()?.focusKey) {
+        void focusNode(requestedFocus);
+      }
+      return;
+    }
     void (async () => {
       await loadSlice("abstraction");
       const nr = await fetch("/api/v1/graph/nodes");
@@ -72,7 +90,7 @@ export default function ExplorePage() {
     <ul class={depth === 0 ? "space-y-2" : "mt-1.5 ml-4 border-l border-[var(--border-subtle)] pl-3 space-y-1.5"}>
       <For each={nodes}>
         {(item) => {
-          const isFocused = () => ego()?.focus?.node_key === item.node.node_key;
+          const isFocused = () => effectiveEgo()?.focus?.node_key === item.node.node_key;
           return (
             <li>
               <button
@@ -116,7 +134,7 @@ export default function ExplorePage() {
         <p class="max-w-3xl text-sm text-[var(--ink-secondary)]">
           Pick a view below and select any article to see everything it connects to.
         </p>
-        <div class="pt-2 w-full overflow-x-auto">
+        <div class="mswiki-scroll-clean pt-2 w-full overflow-x-auto overflow-y-hidden py-1">
           <HaloSegmented
             class="w-full min-w-[34rem]"
             ariaLabel="Browsing view"
@@ -141,7 +159,7 @@ export default function ExplorePage() {
             {VIEW_LABELS[sliceSlug()] || "Browse View"}
           </div>
           <Show
-            when={sliceTree()}
+            when={effectiveSliceTree()}
             fallback={
               <div class="space-y-2.5">
                 <Skeleton class="h-3.5 w-4/5" />
@@ -165,7 +183,7 @@ export default function ExplorePage() {
         {/* Selected Article Connections */}
         <Card class="min-w-0 min-h-[24rem] w-full overflow-hidden lg:col-span-7 p-5 space-y-5">
           <Show
-            when={ego()}
+            when={effectiveEgo()}
             fallback={
               <div class="space-y-4">
                 <div class="space-y-2 border-b border-[var(--border-subtle)] pb-4">
@@ -291,10 +309,10 @@ export default function ExplorePage() {
         <div class="eyebrow">Starting Articles</div>
         <div class="flex min-h-[2rem] flex-wrap gap-2">
           <Show
-            when={allNodes().length > 0}
+            when={effectiveNodes().length > 0}
             fallback={<For each={[0, 1, 2, 3, 4, 5]}>{() => <Skeleton class="h-[26px] w-32 rounded-full" />}</For>}
           >
-            <For each={allNodes().filter((n) => n.entry_point_tier === 1)}>
+            <For each={effectiveNodes().filter((n) => n.entry_point_tier === 1)}>
               {(n) => (
                 <button
                   type="button"

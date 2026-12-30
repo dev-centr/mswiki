@@ -1,7 +1,8 @@
 import * as Dialog from "@kobalte/core/dialog";
 import { useLocation, useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createContext, createEffect, createSignal, For, onSettled, Show, useContext } from "solid-js";
+import { createContext, createEffect, createMemo, createSignal, For, Loading, onSettled, Show, useContext } from "solid-js";
+import { loadShellServer } from "~/server/loaders";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -42,12 +43,13 @@ export function AppShell(props: { children?: JSX.Element }) {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const ssrShell = createMemo(() => loadShellServer());
   const [dark, setDark] = createSignal(false);
   const [user, setUser] = createSignal<AuthUser | null>(null);
   const [hasUsers, setHasUsers] = createSignal(false);
-  const [enabledFormats, setEnabledFormats] = createSignal<DocumentFormat[]>(["markdown"]);
+  const [enabledFormats, setEnabledFormats] = createSignal<DocumentFormat[] | null>(null);
   const [unreadCount, setUnreadCount] = createSignal(0);
-  const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string; prefix: string }>>([]);
+  const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string; prefix: string }> | null>(null);
 
   const [searchOpen, setSearchOpen] = createSignal(false);
   const [searchQuery, setSearchQuery] = createSignal("");
@@ -62,7 +64,12 @@ export function AppShell(props: { children?: JSX.Element }) {
   const [resetIdentifier, setResetIdentifier] = createSignal("");
   const [resetToken, setResetToken] = createSignal("");
   const [resetNewPass, setResetNewPass] = createSignal("");
-  const [oauthProviders, setOauthProviders] = createSignal<Array<{ id: string; name: string }>>([]);
+  const [oauthProviders, setOauthProviders] = createSignal<Array<{ id: string; name: string }> | null>(null);
+
+  const effectiveEnabledFormats = (): DocumentFormat[] =>
+    enabledFormats() ?? ssrShell()?.enabledFormats ?? (["markdown"] as DocumentFormat[]);
+  const effectiveRelatedWikis = () => relatedWikis() ?? ssrShell()?.relatedWikis ?? [];
+  const effectiveOauthProviders = () => oauthProviders() ?? ssrShell()?.oauthProviders ?? [];
   const [oauthPendingToken, setOauthPendingToken] = createSignal("");
   const [oauthPendingInfo, setOauthPendingInfo] = createSignal<{ provider: string; email: string; displayName: string; suggestedUsername: string } | null>(null);
   const [authMessage, setAuthMessage] = createSignal<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -262,9 +269,10 @@ export function AppShell(props: { children?: JSX.Element }) {
         });
       }
       void refreshAuth();
-      void refreshSiteConfig();
-      void loadRelatedWikis();
-      void loadOAuthProviders();
+      const shellData = ssrShell();
+      if (!shellData?.enabledFormats) void refreshSiteConfig();
+      if (!shellData?.relatedWikis) void loadRelatedWikis();
+      if (!shellData?.oauthProviders) void loadOAuthProviders();
       void checkPendingOAuthSignup();
       return () => {
         disposed = true;
@@ -417,7 +425,7 @@ export function AppShell(props: { children?: JSX.Element }) {
   const hasActiveHidden = () => hiddenLinks().some((item) => item.match(location.pathname));
 
   return (
-    <AuthContext value={{ user, hasUsers, enabledFormats, refreshSiteConfig, refreshAuth, openAuthModal }}>
+    <AuthContext value={{ user, hasUsers, enabledFormats: effectiveEnabledFormats, refreshSiteConfig, refreshAuth, openAuthModal }}>
       <div class="flex min-h-screen flex-col bg-[var(--surface-primary)] text-[var(--ink-primary)]">
         <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/92 backdrop-blur-md">
           <div ref={headerRowRef} class="mswiki-container relative flex h-14 items-center justify-between gap-3">
@@ -678,20 +686,22 @@ export function AppShell(props: { children?: JSX.Element }) {
                   HCI Nerdz
                 </a>
               </div>
-              <Show when={relatedWikis().length > 0}>
-                <div class="pt-2 space-y-1">
-                  <div class="eyebrow">Related Wikis (Unofficial Links)</div>
-                  <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-secondary)]">
-                    <For each={relatedWikis()}>
-                      {(w) => (
-                        <a href={w.base_url} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent-primary)]" title={`One-way subscription (${w.prefix}:) — no mutual endorsement`}>
-                          {w.display_name}
-                        </a>
-                      )}
-                    </For>
+              <Loading fallback={null}>
+                <Show when={effectiveRelatedWikis().length > 0}>
+                  <div class="pt-2 space-y-1">
+                    <div class="eyebrow">Related Wikis (Unofficial Links)</div>
+                    <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-secondary)]">
+                      <For each={effectiveRelatedWikis()}>
+                        {(w) => (
+                          <a href={w.base_url} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent-primary)]" title={`One-way subscription (${w.prefix}:) — no mutual endorsement`}>
+                            {w.display_name}
+                          </a>
+                        )}
+                      </For>
+                    </div>
                   </div>
-                </div>
-              </Show>
+                </Show>
+              </Loading>
             </div>
           </div>
         </footer>
@@ -892,20 +902,22 @@ export function AppShell(props: { children?: JSX.Element }) {
                         Forgot password? Reset it right here
                       </button>
                     </form>
-                    <Show when={oauthProviders().length > 0}>
-                      <div class="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
-                        <div class="text-[0.68rem] text-center text-[var(--ink-muted)]">Or continue with an identity provider</div>
-                        <div class="flex flex-col gap-1.5">
-                          <For each={oauthProviders()}>
-                            {(p) => (
-                              <a href={`/api/v1/auth/oauth/${encodeURIComponent(p.id)}/start`} class="no-underline">
-                                <Button type="button" variant="outline" size="sm" class="w-full">Continue with {p.name}</Button>
-                              </a>
-                            )}
-                          </For>
+                    <Loading fallback={null}>
+                      <Show when={effectiveOauthProviders().length > 0}>
+                        <div class="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                          <div class="text-[0.68rem] text-center text-[var(--ink-muted)]">Or continue with an identity provider</div>
+                          <div class="flex flex-col gap-1.5">
+                            <For each={effectiveOauthProviders()}>
+                              {(p) => (
+                                <a href={`/api/v1/auth/oauth/${encodeURIComponent(p.id)}/start`} class="no-underline">
+                                  <Button type="button" variant="outline" size="sm" class="w-full">Continue with {p.name}</Button>
+                                </a>
+                              )}
+                            </For>
+                          </div>
                         </div>
-                      </div>
-                    </Show>
+                      </Show>
+                    </Loading>
                   </Show>
 
                   <Show when={authTab() === "register"}>
@@ -933,20 +945,22 @@ export function AppShell(props: { children?: JSX.Element }) {
                         {hasUsers() ? "Create editor account" : "Create admin account"}
                       </Button>
                     </form>
-                    <Show when={oauthProviders().length > 0}>
-                      <div class="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
-                        <div class="text-[0.68rem] text-center text-[var(--ink-muted)]">New OAuth signups set a username &amp; local password atomically</div>
-                        <div class="flex flex-col gap-1.5">
-                          <For each={oauthProviders()}>
-                            {(p) => (
-                              <a href={`/api/v1/auth/oauth/${encodeURIComponent(p.id)}/start`} class="no-underline">
-                                <Button type="button" variant="outline" size="sm" class="w-full">Sign up with {p.name}</Button>
-                              </a>
-                            )}
-                          </For>
+                    <Loading fallback={null}>
+                      <Show when={effectiveOauthProviders().length > 0}>
+                        <div class="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                          <div class="text-[0.68rem] text-center text-[var(--ink-muted)]">New OAuth signups set a username &amp; local password atomically</div>
+                          <div class="flex flex-col gap-1.5">
+                            <For each={effectiveOauthProviders()}>
+                              {(p) => (
+                                <a href={`/api/v1/auth/oauth/${encodeURIComponent(p.id)}/start`} class="no-underline">
+                                  <Button type="button" variant="outline" size="sm" class="w-full">Sign up with {p.name}</Button>
+                                </a>
+                              )}
+                            </For>
+                          </div>
                         </div>
-                      </div>
-                    </Show>
+                      </Show>
+                    </Loading>
                   </Show>
 
                   <Show when={authTab() === "reset"}>

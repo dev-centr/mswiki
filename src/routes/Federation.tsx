@@ -1,5 +1,6 @@
 import { Meta, Title } from "@solidjs/meta";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { loadFederationServer } from "~/server/loaders";
 import { useAuth } from "~/components/AppShell";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -9,10 +10,13 @@ import { GlobeIcon, ShieldCheckIcon } from "~/components/ui/icons";
 
 export default function FederationPage() {
   const { user } = useAuth();
+  const ssrFed = createMemo(() => loadFederationServer());
   const [data, setData] = createSignal<any>(null);
   const [resolvePrefix, setResolvePrefix] = createSignal("antora");
   const [resolveTarget, setResolveTarget] = createSignal("Main_Page");
   const [resolveResult, setResolveResult] = createSignal<any>(null);
+
+  const effectiveData = () => data() ?? ssrFed() ?? null;
 
   const loadDirectory = async () => {
     const res = await fetch("/api/v1/federation/peers");
@@ -20,7 +24,9 @@ export default function FederationPage() {
   };
 
   onSettled(() => {
-    void loadDirectory();
+    if (!effectiveData()) {
+      void loadDirectory();
+    }
   });
 
   const runResolve = async (e: Event) => {
@@ -31,9 +37,9 @@ export default function FederationPage() {
     setResolveResult(await res.json());
   };
 
-  const loaded = () => data() !== null;
-  const peers = () => data()?.peers || [];
-  const subscriptions = () => data()?.subscriptions || [];
+  const loaded = () => effectiveData() !== null;
+  const peers = () => effectiveData()?.peers || [];
+  const subscriptions = () => effectiveData()?.subscriptions || [];
 
   return (
     <div class="mswiki-container py-10 space-y-8">

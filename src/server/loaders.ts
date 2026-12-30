@@ -1,8 +1,12 @@
 "use server";
 
 import { getArticleOfTheDay } from "@dev-centr/graphwiki/featured-daily";
+import { getPublicOAuthProviders } from "@dev-centr/graphwiki/oauth";
+import { DEFAULT_SITE_CONFIG, mergeSiteConfig, type DocumentFormat } from "@dev-centr/graphwiki/site-config";
 import { getDb } from "./api.ts";
+import { FederationService } from "./federation.ts";
 import { GraphRepository } from "./graph.ts";
+import { AdminNotifier } from "./notifier.ts";
 
 export async function loadOverviewServer() {
   const db = getDb();
@@ -55,6 +59,7 @@ export async function loadArticleServer(slug: string) {
       slug: String(page.slug),
       title: String(page.title),
       summary: String(page.summary || ""),
+      content_model: String(page.content_model || "markdown"),
       rendered_html: String(page.rendered_html || ""),
       toc: JSON.parse(page.rendered_toc_json || "[]"),
       categories: JSON.parse(page.categories_json || "[]"),
@@ -65,5 +70,70 @@ export async function loadArticleServer(slug: string) {
     ego,
     claims,
     revisions,
+    initialSlice: graph.getSliceTree("abstraction"),
+  };
+}
+
+export async function loadExploreServer(focus?: string) {
+  const db = getDb();
+  const graph = new GraphRepository(db);
+  const sliceTree = graph.getSliceTree("abstraction");
+  const nodes = graph.listNodes();
+  const defaultFocus =
+    nodes.find((n) => n.node_key === "impl:winsxs")?.node_key ||
+    nodes.find((n) => n.entry_point_tier === 1)?.node_key ||
+    nodes[0]?.node_key ||
+    "";
+  const focusKey = focus && nodes.some((n) => n.node_key === focus) ? focus : defaultFocus;
+  const ego = focusKey ? graph.getEgoGraph(focusKey) : null;
+
+  return {
+    sliceSlug: "abstraction",
+    sliceTree,
+    nodes,
+    focusKey,
+    ego,
+  };
+}
+
+export async function loadFederationServer() {
+  const db = getDb();
+  const notifier = new AdminNotifier(db);
+  const fed = new FederationService(db, notifier);
+  return {
+    protocolVersion: "1.1",
+    coreModelVersion: fed.getCoreModelVersion(),
+    peers: fed.listPeers(false),
+    subscriptions: fed.listSubscriptions(false),
+    webhookCount: fed.listWebhookSubscribers().length,
+  };
+}
+
+export async function loadShellServer() {
+  const db = getDb();
+  const notifier = new AdminNotifier(db);
+  const fed = new FederationService(db, notifier);
+  const row = db
+    .prepare("SELECT value FROM wiki_settings WHERE key = 'site_config_overrides'")
+    .get() as { value: string } | undefined;
+  let storedOverrides: Record<string, unknown> = {};
+  if (row?.value) {
+    try {
+      const parsed = JSON.parse(row.value);
+      if (parsed && typeof parsed === "object") storedOverrides = parsed;
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+  const effectiveCfg = mergeSiteConfig(DEFAULT_SITE_CONFIG, storedOverrides as any);
+  const enabledFormats: DocumentFormat[] =
+    Array.isArray(effectiveCfg.enabledFormats) && effectiveCfg.enabledFormats.length > 0
+      ? effectiveCfg.enabledFormats
+      : ["markdown"];
+
+  return {
+    relatedWikis: fed.listSubscriptions(true),
+    enabledFormats,
+    oauthProviders: getPublicOAuthProviders(),
   };
 }

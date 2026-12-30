@@ -92,6 +92,10 @@ export default function Home() {
   };
 
   onSettled(() => {
+    if (effectiveOverview()?.articleOfTheDay) {
+      scheduleReveal();
+      return;
+    }
     void (async () => {
       try {
         const res = await fetch("/api/v1/overview");
