@@ -103,7 +103,7 @@ export default function Home() {
       setAotdWiped(true);
       return;
     }
-    window.setTimeout(() => setAotdWiped(true), 1450);
+    window.setTimeout(() => setAotdWiped(true), 1650);
   };
 
   onSettled(() => {
