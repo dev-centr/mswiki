@@ -346,4 +346,30 @@
     border-top: 1px solid var(--border-subtle);
     vertical-align: top;
   }
+
+  .wiki-prose .wiki-figure {
+    margin: 1rem 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    background-color: var(--surface-muted);
+  }
+
+  .wiki-prose .wiki-figure img {
+    display: block;
+    width: 100%;
+    max-height: 22rem;
+    object-fit: cover;
+  }
+
+  .wiki-prose .wiki-figure figcaption {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.75rem;
+    color: var(--ink-muted);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .mswiki-aotd-snippet-fade .wiki-figure img {
+    max-height: 8.5rem;
+  }
 }

@@ -160,7 +160,8 @@ export async function handleApiRequest(
     siteName: "MSWiki",
     eyebrowText: "UNOFFICIAL",
     heroTitle: "The Microsoft ecosystem, mapped.",
-    heroSubtitle: "Windows subsystems, cloud policies, and undocumented internals — an unofficial, graph-powered wiki.",
+    heroSubtitle:
+      "Deep technical notes on Windows OS internals, WinSxS servicing, Registry schemas, Group Policy ADMX templates, ViVe feature flags, Entra ID, Intune, Phone Link, and community reverse-engineering — an unofficial, graph-powered wiki.",
     searchPlaceholder: "Try WinSxS, ViVe, Entra ID, ADMX, Phone Link…",
     iconPreset: "graph-quad",
     accentPrimary: "#005a9e",

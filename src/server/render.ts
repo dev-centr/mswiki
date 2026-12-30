@@ -209,6 +209,20 @@ export function renderWikiMarkup(
       continue;
     }
 
+    // Standalone Markdown block image: ![alt](/path-or-https-url)
+    const imgMatch = line.trim().match(/^!\[([^\]]*)\]\(((?:\/|https:\/\/)[^\s)]+)\)$/);
+    if (imgMatch) {
+      const alt = imgMatch[1].trim();
+      const src = imgMatch[2].trim();
+      out.push(
+        `<figure class="wiki-figure"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" />${
+          alt ? `<figcaption>${escapeHtml(alt)}</figcaption>` : ""
+        }</figure>`
+      );
+      i++;
+      continue;
+    }
+
     // Paragraph
     const para: string[] = [];
     while (
@@ -219,7 +233,8 @@ export function renderWikiMarkup(
       !/^#{2,4}\s+/.test(lines[i]) &&
       !/^={2,4}\s/.test(lines[i]) &&
       !/^\s*[-*]\s+/.test(lines[i]) &&
-      !/^\s*\d+\.\s+/.test(lines[i])
+      !/^\s*\d+\.\s+/.test(lines[i]) &&
+      !/^!\[[^\]]*\]\((?:\/|https:\/\/)[^\s)]+\)$/.test(lines[i].trim())
     ) {
       para.push(lines[i]);
       i++;

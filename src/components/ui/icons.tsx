@@ -159,3 +159,10 @@ export const TerminalIcon = (p: { class?: string }) => (
     <path d="M12 19h8" />
   </IconBase>
 );
+
+export const FeaturedStarIcon = (p: { class?: string }) => (
+  <IconBase class={p.class}>
+    <path d="M12 3l2.2 5.3L19.5 10.5l-5.3 2.2L12 18l-2.2-5.3L4.5 10.5l5.3-2.2L12 3Z" />
+    <path d="M18.5 3.5v3M17 5h3" />
+  </IconBase>
+);
