@@ -518,3 +518,70 @@ test("MSWiki two-direction subscriptions notify subscribers, promote mutual Frie
     delete process.env.MSWIKI_API_TOKEN;
   }
 });
+
+test("MSWiki supports CentrMark format enablement, SDL frontmatter, directives, and links", async () => {
+  const db = makeTestDb();
+  process.env.MSWIKI_API_TOKEN = "test-cmk-admin";
+  try {
+    const authHeaders = { Authorization: "Bearer test-cmk-admin", "Content-Type": "application/json" };
+
+    // CentrMark rejected until enabled by admin
+    const cmkSample = [
+      "---",
+      'description "CentrMark test page for MSWiki"',
+      'tags "centrmark" "windows"',
+      "---",
+      "",
+      "# CentrMark Heading",
+      "",
+      "::: note",
+      "A CentrMark directive callout linking to [[WinSxS_and_Component_Store|WinSxS]].",
+      ":::",
+    ].join("\n");
+
+    const blocked = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/pages/CentrMark_Smoke", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({ title: "CentrMark Smoke", content: cmkSample, contentModel: "centrmark" }),
+      }),
+      { db }
+    );
+    assert.equal(blocked.status, 400);
+
+    // Enable CentrMark and save
+    const cfgRes = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/site/config", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({ enabledFormats: ["markdown", "centrmark"] }),
+      }),
+      { db }
+    );
+    assert.equal(cfgRes.status, 200);
+
+    const saveRes = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/pages/CentrMark_Smoke", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({ title: "CentrMark Smoke", content: cmkSample, contentModel: "centrmark" }),
+      }),
+      { db }
+    );
+    assert.equal(saveRes.status, 200);
+    const saved = await saveRes.json();
+    assert.equal(saved.contentModel, "centrmark");
+
+    const getRes = await handleApiRequest(
+      new Request("http://127.0.0.1:4340/api/v1/pages/CentrMark_Smoke"),
+      { db }
+    );
+    assert.equal(getRes.status, 200);
+    const pageJson = await getRes.json();
+    assert.equal(pageJson.page.content_model, "centrmark");
+    assert.match(pageJson.page.rendered_html, /CentrMark Heading/);
+    assert.match(pageJson.page.rendered_html, /WinSxS_and_Component_Store/);
+  } finally {
+    delete process.env.MSWIKI_API_TOKEN;
+  }
+});

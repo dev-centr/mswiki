@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS pages (
   redirect_target TEXT,
   is_protected INTEGER NOT NULL DEFAULT 0,
   is_deleted INTEGER NOT NULL DEFAULT 0,
+  is_disambiguation INTEGER NOT NULL DEFAULT 0,
   latest_rev_id INTEGER,
   rendered_html TEXT NOT NULL DEFAULT '',
   rendered_toc_json TEXT NOT NULL DEFAULT '[]',
@@ -388,6 +389,12 @@ export function openMsWikiDb(explicitPath?: string): DatabaseSync {
   }
   db.exec("PRAGMA foreign_keys = OFF;");
   db.exec(MSWIKI_SCHEMA_SQL);
+  const pageCols = new Set(
+    (db.prepare("PRAGMA table_info(pages)").all() as Array<{ name: string }>).map((c) => c.name)
+  );
+  if (!pageCols.has("is_disambiguation")) {
+    db.exec("ALTER TABLE pages ADD COLUMN is_disambiguation INTEGER NOT NULL DEFAULT 0;");
+  }
   return db;
 }
 

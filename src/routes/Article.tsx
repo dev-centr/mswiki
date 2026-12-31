@@ -14,6 +14,7 @@ import { badgeVariantForTier, type EgoEdgeItem, type EgoGraphResponse, type Slic
 
 const FORMAT_LABELS: Record<DocumentFormat, string> = {
   markdown: "Markdown",
+  centrmark: "CentrMark",
   wikitext: "Wikitext",
   asciidoc: "AsciiDoc",
   plaintext: "Plain Text",

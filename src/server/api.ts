@@ -28,6 +28,7 @@ import {
   readOAuthStateCookie,
 } from "@dev-centr/graphwiki/oauth";
 import { getArticleOfTheDay } from "@dev-centr/graphwiki/featured-daily";
+import { renderWikiMarkup as renderCoreMarkup } from "@dev-centr/graphwiki/render";
 import {
   buildSessionCookie,
   clearSessionCookie,
@@ -379,14 +380,18 @@ export async function handleApiRequest(
       const knownSlugs = new Set((db.prepare("SELECT slug FROM pages").all() as any[]).map((r) => r.slug));
       knownSlugs.add(normSlug);
       const peerMap = fed.getPrefixBaseMap();
-      const rendered = renderWikiMarkup(content, {
+      const renderOpts = {
         knownSlugs,
         peerMap,
-        resolveRemote: (prefix, target) => {
+        resolveRemote: (prefix: string, target: string) => {
           const r = fed.resolveRemoteTarget(prefix, target);
           return r.remoteUrl ? { remoteUrl: r.remoteUrl, remoteTitle: r.remoteTitle, drifted: r.drifted } : null;
         },
-      });
+      };
+      const rendered =
+        requestedFormat === "centrmark"
+          ? renderCoreMarkup(content, { contentModel: "centrmark", ...renderOpts })
+          : renderWikiMarkup(content, renderOpts);
       const sizeBytes = Buffer.byteLength(content);
       const now = new Date().toISOString();
 

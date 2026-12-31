@@ -14,6 +14,7 @@ type AdminTab = "setup" | "digest" | "pipeline" | "inbox";
 
 const FORMAT_OPTIONS: Array<{ value: DocumentFormat; label: string; hint: string }> = [
   { value: "markdown", label: "Markdown", hint: "Default, clean for most readers" },
+  { value: "centrmark", label: "CentrMark", hint: "SDL frontmatter, directives & [[semantic]] links" },
   { value: "wikitext", label: "Wikitext", hint: "Classic wiki markup" },
   { value: "asciidoc", label: "AsciiDoc", hint: "Technical docs markup" },
   { value: "plaintext", label: "Plain Text", hint: "Unformatted text notes" },

@@ -1,6 +1,6 @@
 {
   "name": "mswiki",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Unofficial Microsoft ecosystem knowledge graph wiki built with SolidJS 2.0 Start, solid-ui, and @hci-nerdz/cult-ui-solid.",
