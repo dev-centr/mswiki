@@ -27,11 +27,11 @@
   },
   "dependencies": {
     "@dev-centr/graphwiki": "github:dev-centr/graphwiki",
-    "@fontsource-variable/plus-jakarta-sans": "^5.2.8",
-    "@fontsource/ibm-plex-mono": "^5.2.7",
-    "@fontsource/ibm-plex-sans": "^5.2.7",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/ibm-plex-sans": "^6.0.1",
     "@hci-nerdz/cult-ui-solid": "github:HCI-Nerdz/cult-ui-solid",
-    "@kobalte/core": "^2.1.2",
+    "@kobalte/core": "^2.2.0",
     "@solidjs/meta": "^2.0.0",
     "@solidjs/router": "^2.0.1",
     "@solidjs/web": "^2.0.6",
@@ -42,13 +42,13 @@
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.0",
+    "@babel/core": "^8.1.9",
     "@solidjs/babel-plugin": "^2.0.0",
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.12",
     "tailwindcss": "^4.3.5",
-    "typescript": "^6.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "wrangler": "^4.177.0"
   }
