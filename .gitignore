@@ -3,14 +3,23 @@
 
 !.gitignore
 !.editorconfig
+!.devcentr/
+!.devcentr/**
 !.env.example
 !LICENSE
 !README.md
 !DESIGN.md
 !package.json
 !pnpm-lock.yaml
+!pnpm-workspace.yaml
 !tsconfig.json
 !vite.config.ts
+!wrangler.jsonc
+!CHANGELOG.adoc
+!changelog-details/
+!changelog-details/**
+!.github/workflows/
+!.github/workflows/**
 
 !.github/
 !.github/**

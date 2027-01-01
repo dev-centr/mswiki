@@ -34,7 +34,7 @@ const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_
 export default function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const ssrExplore = createMemo(() =>
-    loadExploreServer(typeof searchParams.focus === "string" ? searchParams.focus : undefined)
+    loadExploreServer(typeof searchParams.focus === "string" ? searchParams.focus : "")
   );
   const [sliceSlug, setSliceSlug] = createSignal("abstraction");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);

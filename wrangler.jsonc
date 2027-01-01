@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mswiki",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "1b6eebdcb1b4ca0746c6f1690a30ce94",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "mswiki.link", "custom_domain": true },
+    { "pattern": "www.mswiki.link", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "MSWIKI_DO", "class_name": "MsWikiDO" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["MsWikiDO"] }
+  ],
+  "alias": {
+    "node:sqlite": "./src/worker-sqlite-stub.ts"
+  },
+  "vars": {
+    "MSWIKI_PUBLIC_URL": "https://mswiki.link",
+    "MSWIKI_SITE_NAME": "MSWiki"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 1 }
+  }
+}

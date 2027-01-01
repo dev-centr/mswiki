@@ -74,7 +74,7 @@ export async function loadArticleServer(slug: string) {
   };
 }
 
-export async function loadExploreServer(focus?: string) {
+export async function loadExploreServer(focus = "") {
   const db = getDb();
   const graph = new GraphRepository(db);
   const sliceTree = graph.getSliceTree("abstraction");

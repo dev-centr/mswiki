@@ -47,9 +47,17 @@ import { renderWikiMarkup } from "./render.ts";
 import { openMsWikiDb, slugifyTitle } from "./schema.ts";
 import { seedMsWikiDatabase } from "./seed-ms.ts";
 
+const WORKER_DB_KEY = "__MSWIKI_DB__";
+
 let singletonDb: DatabaseSync | null = null;
 
+export function setMsWikiDb(db: DatabaseSync): void {
+  (globalThis as Record<string, unknown>)[WORKER_DB_KEY] = db;
+}
+
 export function getDb(): DatabaseSync {
+  const injected = (globalThis as Record<string, unknown>)[WORKER_DB_KEY] as DatabaseSync | undefined;
+  if (injected) return injected;
   if (!singletonDb) {
     singletonDb = openMsWikiDb();
     seedMsWikiDatabase(singletonDb);

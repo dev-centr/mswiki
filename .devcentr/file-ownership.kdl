@@ -1,0 +1,22 @@
+catalog "file-ownership" version "1" {
+  owner "dev-centr/mswiki" {
+    repository "https://github.com/dev-centr/mswiki"
+    icon "assets/icons/mswiki-mark.svg"
+    file "wrangler.jsonc" {
+      scope sole
+      role "Cloudflare Worker, Durable Object, and custom-domain deploy config for mswiki.link."
+    }
+    file "pnpm-workspace.yaml" {
+      scope sole
+      role "pnpm allowBuilds for esbuild and workerd used by Vite and Wrangler."
+    }
+    file ".env.example" {
+      scope sole
+      role "Name-only local environment template for MSWiki."
+    }
+    file "docs/ENV-VARIABLES.md" {
+      scope sole
+      role "Name-only registry of MSWiki runtime, Worker, and mail variables."
+    }
+  }
+}
