@@ -1,5 +1,7 @@
 # MSWiki
 
+Live site: [https://mswiki.link](https://mswiki.link)
+
 An **unofficial**, community-maintained Microsoft ecosystem knowledge graph wiki built on **[`@dev-centr/graphwiki`](https://github.com/dev-centr/graphwiki)** with **SolidJS 2.0 Start** (`@solidjs/vite-plugin`), **`solid-ui` / Kobalte 2.1**, **Tailwind CSS v4**, and **`@hci-nerdz/cult-ui-solid`**.
 
 > **Disclaimer:** MSWiki is not affiliated with, sponsored by, or endorsed by Microsoft Corporation.
@@ -20,7 +22,10 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm dev
+pnpm deploy
 ```
+
+Environment names: [`docs/ENV-VARIABLES.md`](docs/ENV-VARIABLES.md). Changelog: [`CHANGELOG.adoc`](CHANGELOG.adoc).
 
 ## License
 

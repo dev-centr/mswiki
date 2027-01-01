@@ -1,0 +1,15 @@
+= 2026-12-31
+
+== Production Worker on mswiki.link
+
+MSWiki now deploys as a Cloudflare Worker named `mswiki`.
+
+The Worker keeps the existing SolidStart SSR app and stores wiki data in a SQLite Durable Object, because Workers cannot open a local `node:sqlite` file. Local `pnpm dev` and tests still use Node SQLite.
+
+Production hosts:
+
+* https://mswiki.link
+* https://www.mswiki.link
+
+In-app navigation to Article Explorer now sends an empty focus string instead of an undefined argument, which Solid server functions reject under the default JSON argument encoding.
+

@@ -1,0 +1,43 @@
+= MSWiki changelog
+:toclevels: 3
+
+Reader-facing history of functional MSWiki changes.
+
+== 2026-12-31
+
+Cloudflare production deploy.
+
+=== Production Worker on mswiki.link
+* Deploy the wiki to Cloudflare Workers with Durable Object SQLite, custom domains `mswiki.link` and `www.mswiki.link`.
+* Keep the local Node `node:sqlite` path for development and tests.
+* Record environment names for Worker vars and secrets in `docs/ENV-VARIABLES.md`.
+* Pass a JSON-safe focus string into the Explorer server function so in-app navigation to `/explore` no longer throws.
+
+=== CentrMark and disambiguation
+* Add CentrMark document support, `is_disambiguation` migration, and GraphWiki BGL updates.
+
+== 2026-12-29
+
+Wiki product build-out after the first scaffold.
+
+=== Federation subscribers
+* Add two-direction subscribers, mutual Friend Wikis, and lookup cleanup.
+
+=== Article of the Day
+* Add daily Article of the Day reveal, Lottie animation, and footer treatment.
+
+=== Server rendering and UI
+* Server-render explore, federation, article sidebar, and shell metadata.
+* Separate the reader homepage from the owner `/admin` console.
+* Consume `@dev-centr/graphwiki` for DB adapters and version-signed config digests.
+* Add Priority+ header truncation, hamburger overflow, and Windows-blue visual theme.
+
+== 2026-12-28
+
+=== Federation protocol v1.1
+* Add permissionless UUID-map subscriptions, feeds, webhooks, and scoped partnerships.
+
+== 2026-12-27
+
+=== Initial wiki
+* Scaffold the SolidJS 2.0 knowledge-graph wiki, federation v1, and seeding pipeline.
